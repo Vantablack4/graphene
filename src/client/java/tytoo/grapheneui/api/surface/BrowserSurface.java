@@ -21,6 +21,8 @@ import tytoo.grapheneui.internal.browser.BrowserSurfaceSizingState;
 import tytoo.grapheneui.internal.browser.GrapheneBrowser;
 import tytoo.grapheneui.internal.browser.GrapheneOpenTrace;
 import tytoo.grapheneui.internal.browser.GraphenePageDefaults;
+import tytoo.grapheneui.internal.browser.GrapheneBrowserPolicy;
+import tytoo.grapheneui.internal.surface.GrapheneBuiltinChannels;
 import tytoo.grapheneui.internal.cef.GrapheneCefRuntime;
 import tytoo.grapheneui.internal.core.GrapheneCoreServices;
 import tytoo.grapheneui.internal.core.GrapheneStartupPolicy;
@@ -32,6 +34,7 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
@@ -72,6 +75,9 @@ public final class BrowserSurface implements AutoCloseable {
     private final CefRequestContext explicitRequestContext;
     private final Consumer<CefRequestContext> requestContextCustomizer;
     private final boolean transparent;
+    private final boolean serverBundle;
+    private final CopyOnWriteArrayList<Consumer<BrowserSurfaceHealth>> healthListeners = new CopyOnWriteArrayList<>();
+    private volatile BrowserSurfaceHealth health = BrowserSurfaceHealth.STARTING;
     private volatile GrapheneBrowser browser;
     private String pendingUrl;
     private BrowserSurfaceSizingState.CssViewport appliedCssViewport;
@@ -100,6 +106,7 @@ public final class BrowserSurface implements AutoCloseable {
         this.explicitRequestContext = builder.requestContext;
         this.requestContextCustomizer = builder.requestContextCustomizer;
         this.transparent = builder.transparent;
+        this.serverBundle = builder.serverBundle;
         this.pendingUrl = builder.url;
 
         if (GrapheneStartupPolicy.awaitsStartupOnCurrentThread()) {
@@ -128,6 +135,7 @@ public final class BrowserSurface implements AutoCloseable {
                 applySurfaceCssPixels();
             }
         });
+        GrapheneBuiltinChannels.install(this);
         if (builder.owner != null) {
             services.surfaceManager().register(builder.owner, this);
         }
@@ -185,6 +193,67 @@ public final class BrowserSurface implements AutoCloseable {
      */
     public boolean hasFailed() {
         return activationFailed;
+    }
+
+    /**
+     * The page's state as Graphene sees it from Chromium's side: starting, loading, ready, crashed, unresponsive or
+     * failed.
+     */
+    public BrowserSurfaceHealth health() {
+        if (activationFailed) {
+            return BrowserSurfaceHealth.FAILED;
+        }
+
+        if (browser == null) {
+            return BrowserSurfaceHealth.STARTING;
+        }
+
+        return health;
+    }
+
+    /**
+     * Calls {@code listener} on the render thread whenever {@link #health()} changes.
+     */
+    public Subscription subscribeHealth(Consumer<BrowserSurfaceHealth> listener) {
+        Consumer<BrowserSurfaceHealth> validatedListener = Objects.requireNonNull(listener, "listener");
+        healthListeners.add(validatedListener);
+        return () -> healthListeners.remove(validatedListener);
+    }
+
+    /**
+     * Reloads a page whose renderer crashed. Does nothing for a page that has not crashed.
+     */
+    public void recoverFromCrash() {
+        if (health() == BrowserSurfaceHealth.CRASHED) {
+            reload();
+        }
+    }
+
+    /**
+     * Whether this surface shows a signed server bundle.
+     */
+    public boolean isServerBundle() {
+        return serverBundle;
+    }
+
+    public BrowserSurfaceConfig config() {
+        return config;
+    }
+
+    void setHealth(BrowserSurfaceHealth newHealth) {
+        BrowserSurfaceHealth previous = health;
+        if (previous == newHealth) {
+            return;
+        }
+
+        health = newHealth;
+        for (Consumer<BrowserSurfaceHealth> listener : healthListeners) {
+            try {
+                listener.accept(newHealth);
+            } catch (RuntimeException exception) {
+                LOGGER.warn("Graphene surface health listener failed", exception);
+            }
+        }
     }
 
     /**
@@ -502,6 +571,9 @@ public final class BrowserSurface implements AutoCloseable {
         }
 
         browser = createdBrowser;
+        createdBrowser.setPolicy(serverBundle
+                ? GrapheneBrowserPolicy.SERVER_BUNDLE
+                : new GrapheneBrowserPolicy(config.allowsDialogs(), config.downloads(), false));
         createdBrowser.createImmediately();
         createdBrowser.wasResizedTo(sizingState.resolutionWidth(), sizingState.resolutionHeight());
         GrapheneOpenTrace.mark(createdBrowser, "surface.create.end", "");
@@ -618,6 +690,7 @@ public final class BrowserSurface implements AutoCloseable {
         private Consumer<CefRequestContext> requestContextCustomizer = NO_OP_REQUEST_CONTEXT_CUSTOMIZER;
         private BrowserSurfaceConfig config = BrowserSurfaceConfig.defaults();
         private Object owner;
+        private boolean serverBundle;
 
         private Builder() {
         }
@@ -732,6 +805,15 @@ public final class BrowserSurface implements AutoCloseable {
 
         public Builder preferAcceleratedPaint(boolean preferred) {
             this.config = this.config.withAcceleratedPaintPreference(preferred);
+            return this;
+        }
+
+        /**
+         * Marks the surface as showing a signed server bundle. Graphene uses this for its own server-sent pages;
+         * such a browser fails closed in every handler (no dialogs, downloads, popups or foreign navigation).
+         */
+        public Builder serverBundle() {
+            this.serverBundle = true;
             return this;
         }
 

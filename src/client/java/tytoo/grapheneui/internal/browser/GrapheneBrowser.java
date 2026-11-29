@@ -55,6 +55,7 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
     private int activeDragMask = CefDragData.DragOperations.DRAG_OPERATION_NONE;
     private boolean dragTargetEntered;
     private boolean closed = false;
+    private volatile GrapheneBrowserPolicy policy = GrapheneBrowserPolicy.DEFAULT;
 
 
     @SuppressWarnings("unused") // Util constructor for simple browser creation with default settings.
@@ -165,6 +166,17 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
         }
         settings.external_begin_frame_enabled = scheduling == BrowserSurfaceFrameScheduling.RENDER_DRIVEN;
         return settings;
+    }
+
+    public GrapheneBrowserPolicy policy() {
+        return policy;
+    }
+
+    /**
+     * Sets what this browser's page may do. Call it before {@link #createImmediately()}.
+     */
+    public void setPolicy(GrapheneBrowserPolicy policy) {
+        this.policy = Objects.requireNonNull(policy, "policy");
     }
 
     @Override
