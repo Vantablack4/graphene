@@ -124,6 +124,13 @@ final class GrapheneInputBridge {
         browser.dispatchMouseWheelEvent(event);
     }
 
+    /**
+     * Dispatches a wheel event with explicit deltas in both axes (CEF units, 120 per step).
+     */
+    static void mouseWheel(GrapheneBrowser browser, int x, int y, int modifiers, int deltaX, int deltaY) {
+        browser.dispatchMouseWheelEvent(new CefMouseWheelEvent(x, y, toCefMouseModifiers(modifiers), deltaX, deltaY));
+    }
+
     void keyTyped(GrapheneBrowser browser, char character, int modifiers) {
         keyboardInputBridge.keyTyped(browser::dispatchCefKeyEvent, character, modifiers);
     }

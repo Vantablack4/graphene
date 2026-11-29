@@ -5,6 +5,7 @@ import net.minecraft.client.input.KeyEvent;
 import tytoo.grapheneui.internal.browser.GrapheneBrowser;
 import tytoo.grapheneui.internal.browser.GrapheneFocusUtil;
 import tytoo.grapheneui.internal.browser.GrapheneWebViewInputController;
+import tytoo.grapheneui.internal.input.keyboard.GrapheneKeyboardInputBridge;
 
 import java.awt.*;
 import java.util.Objects;
@@ -21,6 +22,7 @@ public final class BrowserSurfaceInputAdapter {
     private final GrapheneFocusUtil focusUtil;
     private GrapheneWebViewInputController inputController;
     private double pendingWheelAmount;
+    private double pendingWheelAmountX;
 
     public BrowserSurfaceInputAdapter(BrowserSurface surface) {
         this.surface = Objects.requireNonNull(surface, "surface");
@@ -136,14 +138,35 @@ public final class BrowserSurfaceInputAdapter {
     }
 
     public void mouseScrolled(double surfaceX, double surfaceY, double scrollY, int renderedWidth, int renderedHeight) {
+        mouseScrolled(surfaceX, surfaceY, 0.0D, scrollY, renderedWidth, renderedHeight);
+    }
+
+    /**
+     * Forwards a scroll in both axes, in wheel steps as Minecraft reports them (positive {@code scrollX} scrolls
+     * left, positive {@code scrollY} scrolls up). Fractional steps from touchpads accumulate per axis.
+     */
+    public void mouseScrolled(double surfaceX, double surfaceY, double scrollX, double scrollY, int renderedWidth, int renderedHeight) {
+        double preciseAmountX = scrollX * WHEEL_AMOUNT_PER_STEP + pendingWheelAmountX;
+        int amountX = (int) preciseAmountX;
+        pendingWheelAmountX = preciseAmountX - amountX;
         double preciseAmount = scrollY * WHEEL_AMOUNT_PER_STEP + pendingWheelAmount;
         int amount = (int) preciseAmount;
         pendingWheelAmount = preciseAmount - amount;
-        if (amount == 0) {
+        if (amount == 0 && amountX == 0) {
             return;
         }
 
-        mouseScrolled(surfaceX, surfaceY, amount, 1, renderedWidth, renderedHeight);
+        if (amountX == 0) {
+            mouseScrolled(surfaceX, surfaceY, amount, 1, renderedWidth, renderedHeight);
+            return;
+        }
+
+        GrapheneWebViewInputController controller = inputController();
+        if (controller == null) {
+            return;
+        }
+
+        controller.onMouseScrolledXY(toBrowserPoint(surfaceX, surfaceY, renderedWidth, renderedHeight), amountX, amount);
     }
 
     public boolean keyPressed(KeyEvent keyEvent) {
@@ -202,7 +225,9 @@ public final class BrowserSurfaceInputAdapter {
             return false;
         }
 
-        browser.keyTyped((char) codePoint, modifiers);
+        for (char character : GrapheneKeyboardInputBridge.typedChars(codePoint)) {
+            browser.keyTyped(character, modifiers);
+        }
         return true;
     }
 

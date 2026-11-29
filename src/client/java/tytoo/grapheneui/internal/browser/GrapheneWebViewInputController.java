@@ -5,6 +5,7 @@ import net.minecraft.client.input.KeyEvent;
 import org.lwjgl.glfw.GLFW;
 import tytoo.grapheneui.api.bridge.GrapheneBridge;
 import tytoo.grapheneui.internal.input.GrapheneInputModifierUtil;
+import tytoo.grapheneui.internal.input.keyboard.GrapheneKeyboardInputBridge;
 
 import java.awt.*;
 import java.util.Objects;
@@ -26,6 +27,7 @@ public final class GrapheneWebViewInputController {
     private final boolean altF4CloseAllowed;
     private int lastBrowserMouseX = Integer.MIN_VALUE;
     private int lastBrowserMouseY = Integer.MIN_VALUE;
+    private int lastMouseModifiers = Integer.MIN_VALUE;
     private boolean primaryPointerButtonDown;
     private int lastClickButton = -1;
     private int clickCount;
@@ -51,16 +53,27 @@ public final class GrapheneWebViewInputController {
     }
 
     public void updateMousePosition(Point browserPoint) {
-        if (browserPoint.x == lastBrowserMouseX && browserPoint.y == lastBrowserMouseY) {
+        int modifiers = GrapheneInputModifierUtil.currentModifiers();
+        if (browserPoint.x == lastBrowserMouseX && browserPoint.y == lastBrowserMouseY && modifiers == lastMouseModifiers) {
             return;
         }
 
         lastBrowserMouseX = browserPoint.x;
         lastBrowserMouseY = browserPoint.y;
-        browser.mouseMoved(browserPoint.x, browserPoint.y, 0);
+        lastMouseModifiers = modifiers;
+        browser.mouseMoved(browserPoint.x, browserPoint.y, modifiers);
     }
 
+    /**
+     * Tells the page the pointer left the view, so hover state clears. Does nothing when the pointer is not inside,
+     * so callers may call it every frame the pointer is outside.
+     */
     public void onMouseExited() {
+        if (lastBrowserMouseX == Integer.MIN_VALUE && lastBrowserMouseY == Integer.MIN_VALUE) {
+            return;
+        }
+
+        lastMouseModifiers = Integer.MIN_VALUE;
         int browserMouseX = lastBrowserMouseX == Integer.MIN_VALUE ? 0 : lastBrowserMouseX;
         int browserMouseY = lastBrowserMouseY == Integer.MIN_VALUE ? 0 : lastBrowserMouseY;
         lastBrowserMouseX = Integer.MIN_VALUE;
@@ -132,6 +145,22 @@ public final class GrapheneWebViewInputController {
         browser.mouseScrolled(browserPoint.x, browserPoint.y, modifiers, delta, rotation);
     }
 
+    /**
+     * Scrolls both axes at once, in CEF wheel units (120 per step; positive {@code deltaX} scrolls left, positive
+     * {@code deltaY} scrolls up). Ctrl with a vertical delta still zooms, as {@link #onMouseScrolled} does.
+     */
+    public void onMouseScrolledXY(Point browserPoint, int deltaX, int deltaY) {
+        int modifiers = GrapheneInputModifierUtil.currentModifiers();
+        if (GrapheneInputModifierUtil.isEditShortcutModifierDown(modifiers) && deltaY != 0) {
+            if (zoomAllowed) {
+                applyZoomDelta(deltaY);
+            }
+            return;
+        }
+
+        GrapheneInputBridge.mouseWheel(browser, browserPoint.x, browserPoint.y, modifiers, deltaX, deltaY);
+    }
+
     public void onKeyPressed(KeyEvent keyEvent) {
         onKeyPressed(keyEvent.key(), keyEvent.scancode(), keyEvent.modifiers());
     }
@@ -157,7 +186,10 @@ public final class GrapheneWebViewInputController {
     }
 
     public void onCharacterTyped(CharacterEvent characterEvent) {
-        browser.keyTyped((char) characterEvent.codepoint(), GrapheneInputModifierUtil.currentModifiers());
+        int modifiers = GrapheneInputModifierUtil.currentModifiers();
+        for (char character : GrapheneKeyboardInputBridge.typedChars(characterEvent.codepoint())) {
+            browser.keyTyped(character, modifiers);
+        }
     }
 
     public void onFocusChanged(boolean focused) {

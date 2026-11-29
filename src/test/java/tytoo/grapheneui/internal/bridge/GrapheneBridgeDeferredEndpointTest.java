@@ -27,7 +27,7 @@ final class GrapheneBridgeDeferredEndpointTest {
         endpoint.emitLatest("demo:state", "state", "{\"value\":2}");
         endpoint.tryBootstrapFallback();
         endpoint.onNavigationRequested();
-        endpoint.onPageLoadEnd();
+        endpoint.onMainFrameLoadEnd();
 
         assertNotNull(readySubscription);
         assertNotNull(eventSubscription);
@@ -40,7 +40,7 @@ final class GrapheneBridgeDeferredEndpointTest {
         GrapheneBridgeEndpoint endpoint = new GrapheneBridgeRuntime().createEndpoint();
         CompletableFuture<String> response = endpoint.request("demo:request", "{}", Duration.ofMinutes(1));
 
-        endpoint.onPageLoadStart();
+        endpoint.onMainFrameCommit("app://assets/demo/index.html");
         endpoint.onNavigationRequested();
 
         assertFalse(response.isDone());

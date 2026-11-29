@@ -7,6 +7,7 @@ public final class BrowserSurfaceSizingState {
 
     private final Rectangle viewBox = new Rectangle(0, 0, MIN_SIZE, MIN_SIZE);
     private final boolean integerPixelScale;
+    private final double deviceScaleCssPixelsPerSurfacePixel;
     private int surfaceWidth;
     private int surfaceHeight;
     private int resolutionWidth;
@@ -38,7 +39,32 @@ public final class BrowserSurfaceSizingState {
             double initialScaleY,
             boolean integerPixelScale
     ) {
+        this(surfaceWidth, surfaceHeight, autoResolution, resolutionWidth, resolutionHeight, initialViewBox, initialScaleX, initialScaleY, integerPixelScale, 0.0);
+    }
+
+    /**
+     * @param deviceScaleCssPixelsPerSurfacePixel when above 0, the browser lays out at the surface size times this
+     *                                            ratio (in DIPs) and Chromium's device scale factor carries the
+     *                                            rest of the scale to the physical resolution; 0 keeps the browser
+     *                                            laying out at its physical resolution
+     */
+    public BrowserSurfaceSizingState(
+            int surfaceWidth,
+            int surfaceHeight,
+            boolean autoResolution,
+            int resolutionWidth,
+            int resolutionHeight,
+            Rectangle initialViewBox,
+            double initialScaleX,
+            double initialScaleY,
+            boolean integerPixelScale,
+            double deviceScaleCssPixelsPerSurfacePixel
+    ) {
         this.integerPixelScale = integerPixelScale;
+        this.deviceScaleCssPixelsPerSurfacePixel = Double.isFinite(deviceScaleCssPixelsPerSurfacePixel)
+                && deviceScaleCssPixelsPerSurfacePixel > 0.0
+                ? deviceScaleCssPixelsPerSurfacePixel
+                : 0.0;
         this.surfaceWidth = requirePositive(surfaceWidth, "surfaceWidth");
         this.surfaceHeight = requirePositive(surfaceHeight, "surfaceHeight");
         this.autoResolution = autoResolution;
@@ -105,18 +131,44 @@ public final class BrowserSurfaceSizingState {
         return autoResolution;
     }
 
+    /** Whether the browser lays out in DIPs with a device scale factor instead of at its physical resolution. */
+    public boolean usesDeviceScale() {
+        return deviceScaleCssPixelsPerSurfacePixel > 0.0;
+    }
+
+    /**
+     * The view the browser should be given now: with a device scale, the CSS size the page lays out in and the
+     * factor up to the physical resolution; otherwise the physical resolution at a factor of 1.
+     */
+    public GrapheneBrowserViewGeometry browserViewGeometry() {
+        if (!usesDeviceScale()) {
+            return GrapheneBrowserViewGeometry.physical(resolutionWidth, resolutionHeight);
+        }
+
+        int viewWidth = cssSize(surfaceWidth, deviceScaleCssPixelsPerSurfacePixel);
+        int viewHeight = cssSize(surfaceHeight, deviceScaleCssPixelsPerSurfacePixel);
+        return new GrapheneBrowserViewGeometry(
+                resolutionWidth,
+                resolutionHeight,
+                viewWidth,
+                viewHeight,
+                (double) resolutionWidth / viewWidth
+        );
+    }
+
     public ResizeInstruction setSurfaceSize(int width, int height, double scaleX, double scaleY) {
+        GrapheneBrowserViewGeometry previousGeometry = usesDeviceScale() ? browserViewGeometry() : null;
         this.surfaceWidth = requirePositive(width, "surfaceWidth");
         this.surfaceHeight = requirePositive(height, "surfaceHeight");
 
         if (!autoResolution) {
-            return ResizeInstruction.noResize();
+            return viewGeometryChangedSince(previousGeometry);
         }
 
         int nextResolutionWidth = calculateAutoResolutionWidth(scaleX);
         int nextResolutionHeight = calculateAutoResolutionHeight(scaleY);
         if (nextResolutionWidth == resolutionWidth && nextResolutionHeight == resolutionHeight) {
-            return ResizeInstruction.noResize();
+            return viewGeometryChangedSince(previousGeometry);
         }
 
         setResolutionInternal(nextResolutionWidth, nextResolutionHeight);
@@ -157,12 +209,21 @@ public final class BrowserSurfaceSizingState {
         syncViewBoxToResolution();
     }
 
+    /**
+     * The CSS viewport the page should see and the root zoom that fits it to the browser. With a device scale the
+     * browser itself lays out at this size, so the zoom is 1.
+     */
     public CssViewport cssViewport(double cssPixelsPerSurfacePixel) {
-        int viewWidth = Math.max(MIN_SIZE, (int) Math.round(surfaceWidth * cssPixelsPerSurfacePixel));
-        int viewHeight = Math.max(MIN_SIZE, (int) Math.round(surfaceHeight * cssPixelsPerSurfacePixel));
+        int viewWidth = cssSize(surfaceWidth, cssPixelsPerSurfacePixel);
+        int viewHeight = cssSize(surfaceHeight, cssPixelsPerSurfacePixel);
+        if (usesDeviceScale()) {
+            return new CssViewport(viewWidth, viewHeight, 1.0);
+        }
+
         return new CssViewport(viewWidth, viewHeight, (double) resolutionWidth / viewWidth);
     }
 
+    /** Maps a surface point to the browser's input coordinates: physical pixels, or DIPs with a device scale. */
     public Point toBrowserPoint(double surfaceX, double surfaceY, int renderedWidth, int renderedHeight) {
         int browserX = toBrowserX(surfaceX, renderedWidth);
         int browserY = toBrowserY(surfaceY, renderedHeight);
@@ -170,19 +231,49 @@ public final class BrowserSurfaceSizingState {
     }
 
     public int toBrowserX(double surfaceX, int renderedWidth) {
+        if (usesDeviceScale()) {
+            GrapheneBrowserViewGeometry geometry = browserViewGeometry();
+            return BrowserSurfaceViewportMapper.mapCoordinateToView(
+                    surfaceX, renderedWidth, viewBox.x, viewBox.width, geometry.deviceScaleFactor(), geometry.viewWidth()
+            );
+        }
+
         return BrowserSurfaceViewportMapper.mapCoordinate(surfaceX, renderedWidth, viewBox.x, viewBox.width);
     }
 
     public int toBrowserY(double surfaceY, int renderedHeight) {
+        if (usesDeviceScale()) {
+            GrapheneBrowserViewGeometry geometry = browserViewGeometry();
+            return BrowserSurfaceViewportMapper.mapCoordinateToView(
+                    surfaceY, renderedHeight, viewBox.y, viewBox.height, geometry.deviceScaleFactor(), geometry.viewHeight()
+            );
+        }
+
         return BrowserSurfaceViewportMapper.mapCoordinate(surfaceY, renderedHeight, viewBox.y, viewBox.height);
     }
 
+    /** Maps a browser input coordinate (physical pixels, or DIPs with a device scale) back to the surface. */
     public double toSurfaceX(double browserX, int renderedWidth) {
-        return BrowserSurfaceViewportMapper.unmapCoordinate(browserX, renderedWidth, viewBox.x, viewBox.width);
+        double physicalX = usesDeviceScale() ? browserX * browserViewGeometry().deviceScaleFactor() : browserX;
+        return BrowserSurfaceViewportMapper.unmapCoordinate(physicalX, renderedWidth, viewBox.x, viewBox.width);
     }
 
     public double toSurfaceY(double browserY, int renderedHeight) {
-        return BrowserSurfaceViewportMapper.unmapCoordinate(browserY, renderedHeight, viewBox.y, viewBox.height);
+        double physicalY = usesDeviceScale() ? browserY * browserViewGeometry().deviceScaleFactor() : browserY;
+        return BrowserSurfaceViewportMapper.unmapCoordinate(physicalY, renderedHeight, viewBox.y, viewBox.height);
+    }
+
+    private static int cssSize(int surfaceSize, double cssPixelsPerSurfacePixel) {
+        return Math.max(MIN_SIZE, (int) Math.round(surfaceSize * cssPixelsPerSurfacePixel));
+    }
+
+    private ResizeInstruction viewGeometryChangedSince(GrapheneBrowserViewGeometry previousGeometry) {
+        if (previousGeometry == null || previousGeometry.equals(browserViewGeometry())) {
+            return ResizeInstruction.noResize();
+        }
+
+        // Same physical resolution, but the DIP size or device scale factor moved: the browser must still be told.
+        return ResizeInstruction.resizeTo(resolutionWidth, resolutionHeight);
     }
 
     private void setResolutionInternal(int width, int height) {

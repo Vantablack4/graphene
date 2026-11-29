@@ -40,7 +40,7 @@ final class GrapheneBrowserGpuTexture implements AutoCloseable {
             return;
         }
 
-        close();
+        closeOnRenderThread();
         texture = RenderSystem.getDevice().createTexture(
                 () -> label,
                 GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
@@ -93,8 +93,21 @@ final class GrapheneBrowserGpuTexture implements AutoCloseable {
         lastUploadedVersion = frameVersion;
     }
 
+    /**
+     * Releases the texture. Only the render thread may touch GPU objects, so a close from another thread is
+     * deferred to it.
+     */
     @Override
     public void close() {
+        if (!McClient.isOnMainThread()) {
+            McClient.execute(this::closeOnRenderThread);
+            return;
+        }
+
+        closeOnRenderThread();
+    }
+
+    private void closeOnRenderThread() {
         if (registered) {
             McClient.releaseTexture(textureId);
             registered = false;

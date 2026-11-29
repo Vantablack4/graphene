@@ -12,6 +12,9 @@ final class GrapheneCefLifeSpanHandler extends CefLifeSpanHandlerAdapter {
     @Override
     public void onAfterCreated(CefBrowser browser) {
         GrapheneOpenTrace.mark(browser, "browser.created", "");
+        if (browser instanceof tytoo.grapheneui.internal.browser.GrapheneBrowser grapheneBrowser) {
+            grapheneBrowser.applyMediaPin();
+        }
     }
 
     @Override

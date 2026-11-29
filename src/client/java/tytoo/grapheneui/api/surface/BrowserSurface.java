@@ -1,5 +1,6 @@
 package tytoo.grapheneui.api.surface;
 
+import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.cursor.CursorType;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.profiling.Profiler;
@@ -23,6 +24,8 @@ import tytoo.grapheneui.internal.browser.GrapheneOpenTrace;
 import tytoo.grapheneui.internal.browser.GraphenePageDefaults;
 import tytoo.grapheneui.internal.browser.GrapheneBrowserPolicy;
 import tytoo.grapheneui.internal.surface.GrapheneBuiltinChannels;
+import tytoo.grapheneui.internal.surface.GrapheneEnvironment;
+import tytoo.grapheneui.internal.url.GrapheneSites;
 import tytoo.grapheneui.internal.cef.GrapheneCefRuntime;
 import tytoo.grapheneui.internal.core.GrapheneCoreServices;
 import tytoo.grapheneui.internal.core.GrapheneStartupPolicy;
@@ -61,6 +64,7 @@ public final class BrowserSurface implements AutoCloseable {
     private static final String OWNER_NAME = "owner";
     private static final String SURFACE_WIDTH_NAME = "surfaceWidth";
     private static final String SURFACE_HEIGHT_NAME = "surfaceHeight";
+    private static final long LOAD_STUCK_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
     private static final Consumer<CefRequestContext> NO_OP_REQUEST_CONTEXT_CUSTOMIZER = ignoredRequestContext -> {
     };
 
@@ -81,6 +85,11 @@ public final class BrowserSurface implements AutoCloseable {
     private volatile GrapheneBrowser browser;
     private String pendingUrl;
     private BrowserSurfaceSizingState.CssViewport appliedCssViewport;
+    private String appliedPlainSizeKey;
+    private long surfaceRevision;
+    private long appliedEnvironmentRevision = Long.MIN_VALUE;
+    private long loadStuckDeadlineNanos;
+    private boolean loadStuckReloaded;
     private boolean activationFailed;
     private boolean closed;
 
@@ -95,7 +104,8 @@ public final class BrowserSurface implements AutoCloseable {
                 builder.viewBox,
                 McWindowScale.getScaleX(),
                 McWindowScale.getScaleY(),
-                builder.config != null && builder.config.usesSurfaceCssPixels()
+                builder.config != null && builder.config.usesSurfaceCssPixels(),
+                builder.config != null && builder.config.usesDeviceScale() ? builder.config.cssPixelsPerSurfacePixel() : 0.0
         );
 
         this.config = builder.config != null ? builder.config : BrowserSurfaceConfig.defaults();
@@ -118,21 +128,37 @@ public final class BrowserSurface implements AutoCloseable {
         GrapheneCefRuntime runtime = services.runtimeInternal();
         this.bridge = runtime.createBridge();
         this.bridge.trustPage(builder.url);
+        this.bridge.setLifecycle(new GrapheneBridgeEndpoint.Lifecycle() {
+            @Override
+            public void onCommit(boolean bridgeAllowed) {
+                onDocumentCommitted(bridgeAllowed);
+            }
+
+            @Override
+            public void onLocked() {
+                onDocumentLocked();
+            }
+
+            @Override
+            public void onCrashed() {
+                onRendererCrashed();
+            }
+        });
         this.nativeSlots = new GrapheneNativeSlotRegistry(this.bridge);
         this.loadListenerScope = new BrowserSurfaceLoadListenerScope(runtime.getLoadEventBus());
         this.loadListenerScope.add(new GrapheneLoadListener() {
             @Override
             public void onLoadStart(CefBrowser browser, CefFrame frame, CefRequest.TransitionType transitionType) {
-                nativeSlots.clearPageSlots();
+                if (frame == null || frame.isMain()) {
+                    nativeSlots.clearPageSlots();
+                }
             }
 
             @Override
             public void onLoadEnd(CefBrowser browser, CefFrame frame, int httpStatusCode) {
-                if (!config.allowsTextSelection()) {
+                if (injectsTextSelectionRule(browser)) {
                     GraphenePageDefaults.disableTextSelection(browser, frame);
                 }
-                appliedCssViewport = null;
-                applySurfaceCssPixels();
             }
         });
         GrapheneBuiltinChannels.install(this);
@@ -257,6 +283,117 @@ public final class BrowserSurface implements AutoCloseable {
     }
 
     /**
+     * Hands {@code payloadJson} to the page before its own scripts run, as {@code grapheneBridge.init()}, for every
+     * page this surface loads from now on. {@code null} clears it.
+     */
+    public void initPayload(String payloadJson) {
+        bridge.setInitPayload(payloadJson);
+    }
+
+    private boolean injectsTextSelectionRule(CefBrowser cefBrowser) {
+        Optional<Boolean> setting = config.textSelectionSetting();
+        if (setting.isPresent()) {
+            return !setting.get();
+        }
+
+        if (serverBundle) {
+            return false;
+        }
+
+        String url = null;
+        try {
+            url = cefBrowser == null ? null : cefBrowser.getURL();
+        } catch (RuntimeException ignored) {
+            // The browser is closing.
+        }
+
+        return !GrapheneSites.isSiteUrl(url);
+    }
+
+    private void onDocumentCommitted(boolean bridgeAllowed) {
+        if (closed) {
+            return;
+        }
+
+        GrapheneBrowser activeBrowser = browser;
+        if (health == BrowserSurfaceHealth.CRASHED && activeBrowser != null) {
+            // A new renderer: pin the media features again.
+            activeBrowser.applyMediaPin();
+        }
+
+        if (bridgeAllowed) {
+            if (health != BrowserSurfaceHealth.FAILED) {
+                setHealth(BrowserSurfaceHealth.LOADING);
+            }
+            return;
+        }
+
+        // A page the bridge does not serve: nothing to wait for.
+        loadStuckDeadlineNanos = 0L;
+        setHealth(BrowserSurfaceHealth.READY);
+    }
+
+    private void onDocumentLocked() {
+        if (closed) {
+            return;
+        }
+
+        loadStuckDeadlineNanos = 0L;
+        loadStuckReloaded = false;
+        setHealth(BrowserSurfaceHealth.READY);
+    }
+
+    private void onRendererCrashed() {
+        if (closed) {
+            return;
+        }
+
+        loadStuckDeadlineNanos = 0L;
+        setHealth(BrowserSurfaceHealth.CRASHED);
+    }
+
+    private void armLoadStuck() {
+        loadStuckDeadlineNanos = System.nanoTime() + LOAD_STUCK_NANOS;
+        loadStuckReloaded = false;
+        if (health == BrowserSurfaceHealth.CRASHED || health == BrowserSurfaceHealth.UNRESPONSIVE) {
+            setHealth(BrowserSurfaceHealth.LOADING);
+        }
+    }
+
+    private void runWatchdog() {
+        long now = System.nanoTime();
+        long deadline = loadStuckDeadlineNanos;
+        if (deadline != 0L && now - deadline > 0L && !bridge.isLocked()) {
+            if (!loadStuckReloaded) {
+                loadStuckReloaded = true;
+                loadStuckDeadlineNanos = now + LOAD_STUCK_NANOS;
+                LOGGER.warn("Graphene page did not get its bridge within 10 s; reloading it once url={}", currentUrl());
+                GrapheneBrowser activeBrowser = browser;
+                if (activeBrowser != null) {
+                    activeBrowser.reload();
+                }
+            } else {
+                loadStuckDeadlineNanos = 0L;
+                LOGGER.warn("Graphene page still has no bridge after a reload url={}", currentUrl());
+                setHealth(BrowserSurfaceHealth.FAILED);
+            }
+        }
+
+        boolean unresponsive = bridge.heartbeat(now);
+        if (unresponsive && health == BrowserSurfaceHealth.READY) {
+            setHealth(BrowserSurfaceHealth.UNRESPONSIVE);
+        } else if (!unresponsive && health == BrowserSurfaceHealth.UNRESPONSIVE) {
+            setHealth(BrowserSurfaceHealth.READY);
+        }
+
+        long environmentRevision = GrapheneEnvironment.revision();
+        if (environmentRevision != appliedEnvironmentRevision) {
+            appliedEnvironmentRevision = environmentRevision;
+            pushSurfaceState(true);
+        }
+    }
+
+    /**
      * Creates the browser now if Graphene has finished starting. Rendering does this automatically.
      *
      * @return {@code true} once the surface has a browser, {@code false} while Graphene is still starting
@@ -310,14 +447,15 @@ public final class BrowserSurface implements AutoCloseable {
     public void loadUrl(String url) {
         String validatedUrl = Objects.requireNonNull(url, "url");
         bridge.trustPage(validatedUrl);
-        nativeSlots.clearPageSlots();
         GrapheneBrowser activeBrowser = browser;
         if (activeBrowser == null) {
             pendingUrl = validatedUrl;
             return;
         }
 
-        services.runtimeInternal().onNavigationRequested(activeBrowser);
+        // The page's slots and bridge readiness reset when the new document commits, not here: the old page stays
+        // live until then.
+        armLoadStuck();
         activeBrowser.loadURL(validatedUrl);
     }
 
@@ -327,8 +465,7 @@ public final class BrowserSurface implements AutoCloseable {
             return;
         }
 
-        nativeSlots.clearPageSlots();
-        services.runtimeInternal().onNavigationRequested(activeBrowser);
+        armLoadStuck();
         activeBrowser.goBack();
     }
 
@@ -338,8 +475,7 @@ public final class BrowserSurface implements AutoCloseable {
             return;
         }
 
-        nativeSlots.clearPageSlots();
-        services.runtimeInternal().onNavigationRequested(activeBrowser);
+        armLoadStuck();
         activeBrowser.goForward();
     }
 
@@ -349,8 +485,7 @@ public final class BrowserSurface implements AutoCloseable {
             return;
         }
 
-        nativeSlots.clearPageSlots();
-        services.runtimeInternal().onNavigationRequested(activeBrowser);
+        armLoadStuck();
         activeBrowser.reload();
     }
 
@@ -574,8 +709,16 @@ public final class BrowserSurface implements AutoCloseable {
         createdBrowser.setPolicy(serverBundle
                 ? GrapheneBrowserPolicy.SERVER_BUNDLE
                 : new GrapheneBrowserPolicy(config.allowsDialogs(), config.downloads(), false));
+        createdBrowser.setMediaPin(config.effectiveMedia());
+        appliedCssViewport = null;
+        appliedPlainSizeKey = null;
+        pushSurfaceState(true);
+        if (pendingUrl != null && !pendingUrl.isBlank()) {
+            armLoadStuck();
+        }
+        setHealth(BrowserSurfaceHealth.LOADING);
         createdBrowser.createImmediately();
-        createdBrowser.wasResizedTo(sizingState.resolutionWidth(), sizingState.resolutionHeight());
+        createdBrowser.wasResizedTo(sizingState.browserViewGeometry());
         GrapheneOpenTrace.mark(createdBrowser, "surface.create.end", "");
     }
 
@@ -586,28 +729,70 @@ public final class BrowserSurface implements AutoCloseable {
             return;
         }
 
-        activeBrowser.wasResizedTo(resizeInstruction.width(), resizeInstruction.height());
+        activeBrowser.wasResizedTo(sizingState.browserViewGeometry());
     }
 
     private void applySurfaceCssPixels() {
-        GrapheneBrowser activeBrowser = browser;
-        if (!config.usesSurfaceCssPixels() || closed || activeBrowser == null) {
+        pushSurfaceState(false);
+    }
+
+    /**
+     * Sends the page the surface's state when it changed (or always, with {@code environmentChanged}): a new revision
+     * with the CSS size and zoom, whether the surface uses CSS pixels, and the environment record.
+     */
+    private void pushSurfaceState(boolean environmentChanged) {
+        if (closed) {
             return;
         }
 
-        BrowserSurfaceSizingState.CssViewport viewport = sizingState.cssViewport(config.cssPixelsPerSurfacePixel());
-        if (viewport.equals(appliedCssViewport)) {
-            return;
+        boolean css = config.usesSurfaceCssPixels();
+        int width;
+        int height;
+        double zoom;
+        if (css) {
+            BrowserSurfaceSizingState.CssViewport viewport = sizingState.cssViewport(config.cssPixelsPerSurfacePixel());
+            if (!environmentChanged && viewport.equals(appliedCssViewport)) {
+                return;
+            }
+
+            appliedCssViewport = viewport;
+            width = viewport.width();
+            height = viewport.height();
+            zoom = viewport.zoom();
+        } else {
+            String key = sizingState.resolutionWidth() + "x" + sizingState.resolutionHeight();
+            if (!environmentChanged && key.equals(appliedPlainSizeKey)) {
+                return;
+            }
+
+            appliedPlainSizeKey = key;
+            width = sizingState.resolutionWidth();
+            height = sizingState.resolutionHeight();
+            zoom = 1.0D;
         }
 
-        appliedCssViewport = viewport;
-        GraphenePageDefaults.applySurfaceCssPixels(activeBrowser, viewport.width(), viewport.height(), viewport.zoom());
+        surfaceRevision++;
+        JsonObject state = new JsonObject();
+        state.addProperty("rev", surfaceRevision);
+        state.addProperty("width", width);
+        state.addProperty("height", height);
+        state.addProperty("zoom", zoom);
+        state.addProperty("css", css);
+        try {
+            state.add("env", GrapheneEnvironment.current());
+        } catch (RuntimeException exception) {
+            state.add("env", new JsonObject());
+        }
+
+        GrapheneOpenTrace.mark(browser, "surface.css", "");
+        bridge.updateSurfaceState(state);
     }
 
     private void pushBootstrap(ProfilerFiller profiler) {
         profiler.push("bootstrap");
         try {
             services.runtimeInternal().ensureBootstrap(browser);
+            runWatchdog();
         } finally {
             profiler.pop();
         }

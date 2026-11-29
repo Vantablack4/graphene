@@ -168,7 +168,7 @@ public final class GrapheneNativeSlotRegistry implements GrapheneNativeSlots {
                 }
 
                 try {
-                    renderer.render(new GrapheneNativeSlotRenderContext(graphics, slot, bounds, visibleBounds, pointer()));
+                    renderer.render(new GrapheneNativeSlotRenderContext(graphics, slot, bounds, visibleBounds, pointer(), this));
                 } catch (RuntimeException exception) {
                     DEBUG_LOGGER.debug("Native slot renderer failed slotId={} kind={}", slot.id(), slot.kind(), exception);
                 }

@@ -7,6 +7,7 @@ import org.cef.handler.CefJSDialogHandlerAdapter;
 import org.cef.misc.BoolRef;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tytoo.grapheneui.internal.browser.GrapheneBrowserPolicy;
 import tytoo.grapheneui.internal.cef.alert.GrapheneJsDialogManager;
 
 import java.util.Objects;
@@ -43,6 +44,13 @@ final class GrapheneCefJsDialogHandler extends CefJSDialogHandlerAdapter {
             return false;
         }
 
+        if (!GrapheneBrowserPolicy.of(browser).dialogsAllowed()) {
+            // alert() returns, confirm() answers false and prompt() answers null, as if the user dismissed it.
+            callback.Continue(false, "");
+            LOGGER.debug("Cancelled JavaScript dialog on a surface without dialogs (type={}, origin={})", dialogType, originUrl);
+            return true;
+        }
+
         dialogManager.enqueueDialog(browser, originUrl, dialogType, messageText, defaultPromptText, callback);
         return true;
     }
@@ -56,6 +64,13 @@ final class GrapheneCefJsDialogHandler extends CefJSDialogHandlerAdapter {
 
         if (callback == null) {
             LOGGER.warn("Suppressed before-unload dialog without callback (reload={})", isReload);
+            return true;
+        }
+
+        if (!GrapheneBrowserPolicy.of(browser).dialogsAllowed()) {
+            // Leave the page: a page without dialogs must not be able to trap a close or a navigation.
+            callback.Continue(true, "");
+            LOGGER.debug("Auto-continued before-unload prompt on a surface without dialogs (reload={})", isReload);
             return true;
         }
 

@@ -10,44 +10,44 @@ import tytoo.grapheneui.internal.mc.McClient;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.function.Predicate;
 
+/**
+ * Routes the page's events, requests and responses. The endpoint has already checked the packet's nonce on the CEF
+ * thread; the router checks it again on the render thread before it dispatches anything, and once more before it
+ * answers a request whose handler finished later.
+ */
 final class GrapheneBridgeInboundRouter {
     private static final GrapheneDebugLogger DEBUG_LOGGER = GrapheneDebugLogger.of(GrapheneBridgeInboundRouter.class);
 
     private final GrapheneBridgeMessageCodec codec;
     private final GrapheneBridgeHandlerRegistry handlers;
     private final GrapheneBridgeRequestLifecycle requestLifecycle;
-    private final Runnable onReady;
+    private final Predicate<String> activeNonce;
 
     GrapheneBridgeInboundRouter(
             GrapheneBridgeMessageCodec codec,
             GrapheneBridgeHandlerRegistry handlers,
             GrapheneBridgeRequestLifecycle requestLifecycle,
-            Runnable onReady
+            Predicate<String> activeNonce
     ) {
         this.codec = Objects.requireNonNull(codec, "codec");
         this.handlers = Objects.requireNonNull(handlers, "handlers");
         this.requestLifecycle = Objects.requireNonNull(requestLifecycle, "requestLifecycle");
-        this.onReady = Objects.requireNonNull(onReady, "onReady");
+        this.activeNonce = Objects.requireNonNull(activeNonce, "activeNonce");
     }
 
-    boolean route(String requestJson, CefQueryCallback callback) {
-        GrapheneBridgePacket packet = codec.parsePacket(requestJson);
-        if (packet == null) {
-            DEBUG_LOGGER.debugIfEnabled(logger -> {
-                int requestSize = requestJson == null ? 0 : requestJson.length();
-                logger.debug("Ignored inbound bridge query because packet parse failed requestSize={}", requestSize);
-            });
-            return false;
+    private static void onMainThread(Runnable task) {
+        if (!GrapheneBridgeEndpoint.minecraftAvailable()) {
+            task.run();
+            return;
         }
 
-        DEBUG_LOGGER.debug(
-                "Routing inbound bridge packet kind={} id={} channel={} VERSION={}",
-                packet.kind,
-                packet.id,
-                packet.channel,
-                GrapheneBridgeProtocol.VERSION
-        );
+        McClient.runOnMainThread(task);
+    }
+
+    boolean route(GrapheneBridgePacket packet, CefQueryCallback callback) {
+        DEBUG_LOGGER.debug("Routing inbound bridge packet kind={} id={} channel={}", packet.kind, packet.id, packet.channel);
 
         if (packet.kind == null || packet.kind.isBlank()) {
             callback.failure(400, "Bridge message is missing kind");
@@ -55,15 +55,18 @@ final class GrapheneBridgeInboundRouter {
         }
 
         switch (packet.kind) {
-            case GrapheneBridgeProtocol.KIND_READY -> {
-                callback.success(GrapheneBridgeProtocol.EMPTY_RESPONSE_JSON);
-                McClient.runOnMainThread(onReady);
-            }
             case GrapheneBridgeProtocol.KIND_EVENT -> handleEvent(packet, callback);
             case GrapheneBridgeProtocol.KIND_REQUEST -> handleRequest(packet, callback);
             case GrapheneBridgeProtocol.KIND_RESPONSE -> {
                 callback.success(GrapheneBridgeProtocol.EMPTY_RESPONSE_JSON);
-                McClient.runOnMainThread(() -> requestLifecycle.handleResponse(packet));
+                onMainThread(() -> {
+                    if (!activeNonce.test(packet.nonce)) {
+                        DEBUG_LOGGER.debug("Dropped a late bridge response from an earlier document id={}", packet.id);
+                        return;
+                    }
+
+                    requestLifecycle.handleResponse(packet);
+                });
             }
             default -> callback.failure(400, "Unknown bridge message kind: " + packet.kind);
         }
@@ -83,7 +86,11 @@ final class GrapheneBridgeInboundRouter {
             int payloadSize = payloadJson == null ? 0 : payloadJson.length();
             logger.debug("Dispatching inbound bridge event channel={} payloadSize={}", packet.channel, payloadSize);
         });
-        McClient.runOnMainThread(() -> handlers.dispatchEvent(packet.channel, payloadJson));
+        onMainThread(() -> {
+            if (activeNonce.test(packet.nonce)) {
+                handlers.dispatchEvent(packet.channel, payloadJson);
+            }
+        });
     }
 
     private void handleRequest(GrapheneBridgePacket packet, CefQueryCallback callback) {
@@ -99,14 +106,12 @@ final class GrapheneBridgeInboundRouter {
 
         GrapheneBridgeRequestHandler requestHandler = handlers.requestHandler(packet.channel);
         if (requestHandler == null) {
-            callback.success(
-                    codec.createErrorResponseJson(
-                            packet.id,
-                            packet.channel,
-                            "handler_not_found",
-                            "No Java bridge handler for channel '" + packet.channel + "'"
-                    )
-            );
+            callback.success(codec.createErrorResponseJson(
+                    packet.id,
+                    packet.channel,
+                    "handler_not_found",
+                    "No Java bridge handler for channel '" + packet.channel + "'"
+            ));
             return;
         }
 
@@ -115,28 +120,37 @@ final class GrapheneBridgeInboundRouter {
             int payloadSize = requestPayloadJson == null ? 0 : requestPayloadJson.length();
             logger.debug("Dispatching inbound bridge request id={} channel={} payloadSize={}", packet.id, packet.channel, payloadSize);
         });
-        McClient
-                .supplyOnMainThread(() -> requestHandler.handle(packet.channel, requestPayloadJson))
-                .whenComplete((responseFuture, throwable) -> {
-                    if (throwable != null) {
-                        Throwable rootCause = unwrap(throwable);
-                        DEBUG_LOGGER.debug("Bridge request handler failed id={} channel={} message={}", packet.id, packet.channel, rootCause.getMessage());
-                        callback.success(codec.createErrorResponseJson(packet.id, packet.channel, "java_handler_error", rootCause.getMessage()));
-                        return;
-                    }
+        onMainThread(() -> {
+            if (!activeNonce.test(packet.nonce)) {
+                callback.failure(GrapheneBridgeProtocol.STALE_DOCUMENT_ERROR_CODE, "Graphene bridge: not the current document");
+                return;
+            }
 
-                    handleRequestResponse(packet, callback, responseFuture);
-                });
+            CompletableFuture<String> responseFuture;
+            try {
+                responseFuture = requestHandler.handle(packet.channel, requestPayloadJson);
+            } catch (RuntimeException exception) {
+                DEBUG_LOGGER.debug("Bridge request handler failed id={} channel={} message={}", packet.id, packet.channel, exception.getMessage());
+                callback.success(codec.createErrorResponseJson(packet.id, packet.channel, "java_handler_error", exception.getMessage()));
+                return;
+            }
+
+            handleRequestResponse(packet, callback, responseFuture);
+        });
     }
 
     private void handleRequestResponse(GrapheneBridgePacket packet, CefQueryCallback callback, CompletableFuture<String> responseFuture) {
         if (responseFuture == null) {
             callback.success(codec.createSuccessResponseJson(packet.id, packet.channel, JsonNull.INSTANCE));
-            DEBUG_LOGGER.debug("Bridge request completed with null response future id={} channel={}", packet.id, packet.channel);
             return;
         }
 
         responseFuture.whenComplete((responsePayloadJson, throwable) -> {
+            if (!activeNonce.test(packet.nonce)) {
+                callback.failure(GrapheneBridgeProtocol.STALE_DOCUMENT_ERROR_CODE, "Graphene bridge: not the current document");
+                return;
+            }
+
             if (throwable != null) {
                 Throwable rootCause = unwrap(throwable);
                 DEBUG_LOGGER.debug("Bridge request future failed id={} channel={} message={}", packet.id, packet.channel, rootCause.getMessage());
@@ -152,10 +166,6 @@ final class GrapheneBridgeInboundRouter {
                 return;
             }
 
-            DEBUG_LOGGER.debugIfEnabled(logger -> {
-                int payloadSize = responsePayloadJson == null ? 0 : responsePayloadJson.length();
-                logger.debug("Bridge request completed successfully id={} channel={} payloadSize={}", packet.id, packet.channel, payloadSize);
-            });
             callback.success(codec.createSuccessResponseJson(packet.id, packet.channel, responsePayload));
         });
     }

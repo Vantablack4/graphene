@@ -88,6 +88,7 @@ sourceSets {
 loom {
 	mods {
 		register("graphene-ui") {
+			sourceSet(sourceSets.named("main").get())
 			sourceSet(sourceSets.named("client").get())
 		}
 		register("graphene-ui-debug") {

@@ -101,11 +101,33 @@ public final class GrapheneBridgeRuntime {
         }
     }
 
-    public void onLoadStart(CefBrowser browser) {
+    /**
+     * The main frame committed {@code url}. Runs on the CEF UI thread.
+     */
+    public void onMainFrameCommit(CefBrowser browser, String url) {
         GrapheneBridgeEndpoint endpoint = endpoint(browser);
         if (endpoint != null) {
-            endpoint.onPageLoadStart();
-            DEBUG_LOGGER.debug("Bridge onLoadStart browserId={}", browserIdentifier(browser));
+            endpoint.onMainFrameCommit(url);
+        }
+    }
+
+    /**
+     * The main frame finished loading. Runs on the CEF UI thread.
+     */
+    public void onMainFrameLoadEnd(CefBrowser browser) {
+        GrapheneBridgeEndpoint endpoint = endpoint(browser);
+        if (endpoint != null) {
+            endpoint.onMainFrameLoadEnd();
+        }
+    }
+
+    /**
+     * The browser's renderer terminated. Runs on the CEF UI thread.
+     */
+    public void onRenderProcessTerminated(CefBrowser browser) {
+        GrapheneBridgeEndpoint endpoint = endpoint(browser);
+        if (endpoint != null) {
+            endpoint.onRenderProcessTerminated();
         }
     }
 
@@ -113,16 +135,14 @@ public final class GrapheneBridgeRuntime {
         GrapheneBridgeEndpoint endpoint = endpoint(browser);
         if (endpoint != null) {
             endpoint.onNavigationRequested();
-            DEBUG_LOGGER.debug("Bridge onNavigationRequested browserId={}", browserIdentifier(browser));
         }
     }
 
-    public void onLoadEnd(CefBrowser browser) {
-        GrapheneBridgeEndpoint endpoint = endpoint(browser);
-        if (endpoint != null) {
-            endpoint.onPageLoadEnd();
-            DEBUG_LOGGER.debug("Bridge onLoadEnd browserId={}", browserIdentifier(browser));
-        }
+    /**
+     * The endpoint bound to {@code browser}, or {@code null}.
+     */
+    public GrapheneBridgeEndpoint endpointFor(CefBrowser browser) {
+        return browser == null ? null : endpoint(browser);
     }
 
     public void ensureBootstrap(CefBrowser browser) {

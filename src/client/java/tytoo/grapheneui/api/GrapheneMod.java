@@ -8,6 +8,7 @@ import tytoo.grapheneui.api.url.GrapheneAssetUrls;
 import tytoo.grapheneui.api.url.GrapheneClasspathUrls;
 import tytoo.grapheneui.internal.url.GrapheneAppUrls;
 import tytoo.grapheneui.internal.url.GrapheneHttpUrls;
+import tytoo.grapheneui.internal.url.GrapheneSites;
 
 import java.util.Objects;
 
@@ -68,5 +69,15 @@ public final class GrapheneMod implements GrapheneHandle {
     @Override
     public String httpUrl(String path) {
         return GrapheneHttpUrls.modUrl(id, path);
+    }
+
+    @Override
+    public String siteUrl(String name, String path) {
+        String siteName = GrapheneSites.validateName(name);
+        if (!containerConfig().sites().containsKey(siteName)) {
+            throw new IllegalArgumentException("Graphene consumer " + id + " has no site named " + siteName);
+        }
+
+        return GrapheneSites.url(id, siteName, path);
     }
 }

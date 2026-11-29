@@ -22,6 +22,18 @@ public final class GrapheneKeyboardInputBridge {
         return character == KeyEvent.CHAR_UNDEFINED ? CEF_CHAR_UNDEFINED : character;
     }
 
+    /**
+     * The UTF-16 units to type for {@code codePoint}: one for the Basic Multilingual Plane, a surrogate pair for
+     * anything above it (emoji), so Chromium receives the character intact. Invalid code points give nothing.
+     */
+    public static char[] typedChars(int codePoint) {
+        if (!Character.isValidCodePoint(codePoint)) {
+            return new char[0];
+        }
+
+        return Character.toChars(codePoint);
+    }
+
     public void keyTyped(Consumer<CefKeyEvent> keyEventSink, char character, int modifiers) {
         lockState.ensureLockKeyModifiersEnabled();
         int resolvedModifiers = GrapheneInputModifierUtil.mergeWithCurrentModifiers(modifiers);

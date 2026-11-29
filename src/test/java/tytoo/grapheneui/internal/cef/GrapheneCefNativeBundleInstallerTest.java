@@ -141,7 +141,7 @@ final class GrapheneCefNativeBundleInstallerTest {
         byte[] other = Arrays.copyOf(NATIVE_BYTES, NATIVE_BYTES.length / 2);
         other[0] ^= 0x01;
         byte[] forged = nativesJar(other);
-        assertTrue(forged.length <= pinnedBundle.length, "forged bundle must fit the pinned size");
+        assertTrue(forged.length <= pinnedBundle.length, "forged bundle must fit the pinned size: " + forged.length + " > " + pinnedBundle.length);
         bundle = Arrays.copyOf(forged, pinnedBundle.length);
         Path installDir = installDir();
         GrapheneCefNativeBundleInstaller installer = installer(installDir, "/natives.jar");

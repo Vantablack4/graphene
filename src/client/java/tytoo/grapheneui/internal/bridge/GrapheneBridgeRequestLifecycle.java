@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 final class GrapheneBridgeRequestLifecycle {
     private static final GrapheneDebugLogger DEBUG_LOGGER = GrapheneDebugLogger.of(GrapheneBridgeRequestLifecycle.class);
@@ -23,6 +24,10 @@ final class GrapheneBridgeRequestLifecycle {
     }
 
     CompletableFuture<String> request(String channel, String payloadJson, Duration timeout) {
+        return request(channel, payloadJson, timeout, () -> null);
+    }
+
+    CompletableFuture<String> request(String channel, String payloadJson, Duration timeout, Supplier<String> stamp) {
         String requestId = "java-" + requestSequence.incrementAndGet();
         CompletableFuture<String> responseFuture = pendingRequests.register(requestId, timeout);
         DEBUG_LOGGER.debugIfEnabled(logger -> {
@@ -43,7 +48,7 @@ final class GrapheneBridgeRequestLifecycle {
                     channel,
                     codec.parsePayloadJson(payloadJson)
             );
-            outboundQueue.queueOrDispatch(outboundJson);
+            outboundQueue.queueOrDispatch(outboundJson, stamp.get());
         } catch (RuntimeException exception) {
             pendingRequests.completeFailure(requestId, exception);
             DEBUG_LOGGER.debug("Failed to enqueue bridge request id={} channel={} reason={}", requestId, channel, exception.getMessage());
@@ -53,6 +58,10 @@ final class GrapheneBridgeRequestLifecycle {
     }
 
     CompletableFuture<String> evaluate(String script, Duration timeout, Consumer<String> scriptRunner) {
+        return evaluate(script, timeout, null, scriptRunner);
+    }
+
+    CompletableFuture<String> evaluate(String script, Duration timeout, String nonce, Consumer<String> scriptRunner) {
         String requestId = "java-eval-" + requestSequence.incrementAndGet();
         CompletableFuture<String> responseFuture = pendingRequests.register(requestId, timeout);
         DEBUG_LOGGER.debug(
@@ -63,13 +72,24 @@ final class GrapheneBridgeRequestLifecycle {
         );
 
         try {
-            scriptRunner.accept(evaluationScript(requestId, script));
+            scriptRunner.accept(evaluationScript(nonce, requestId, script));
         } catch (RuntimeException exception) {
             pendingRequests.completeFailure(requestId, exception);
             DEBUG_LOGGER.debug("Failed to run bridge evaluation id={} reason={}", requestId, exception.getMessage());
         }
 
         return responseFuture;
+    }
+
+    java.util.List<CompletableFuture<String>> detachAllPending() {
+        return pendingRequests.detachAll();
+    }
+
+    void failDetached(java.util.List<CompletableFuture<String>> detached, Throwable throwable) {
+        DEBUG_LOGGER.debug("Failing {} bridge request(s) of an earlier document", detached.size());
+        for (CompletableFuture<String> future : detached) {
+            future.completeExceptionally(throwable);
+        }
     }
 
     void failAllForPageChange() {
@@ -100,8 +120,10 @@ final class GrapheneBridgeRequestLifecycle {
         DEBUG_LOGGER.debug("Completed bridge request as success id={} channel={}", packet.id, packet.channel);
     }
 
-    private String evaluationScript(String requestId, String script) {
-        return "window." + GrapheneBridgeProtocol.EVALUATE_FUNCTION_NAME + "("
+    private String evaluationScript(String nonce, String requestId, String script) {
+        return "var __grapheneEvaluate = globalThis." + GrapheneBridgeProtocol.EVALUATE_FUNCTION_NAME + ";\n"
+                + "if (typeof __grapheneEvaluate === \"function\") __grapheneEvaluate("
+                + codec.quoteJsString(nonce) + ", "
                 + codec.quoteJsString(requestId) + ", "
                 + codec.quoteJsString(GrapheneBridgeProtocol.EVALUATE_CHANNEL) + ", async function () {\n"
                 + script

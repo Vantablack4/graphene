@@ -13,11 +13,15 @@ import tytoo.grapheneui.internal.cef.GrapheneCefRuntime;
 import tytoo.grapheneui.internal.core.GrapheneCoreServices;
 import tytoo.grapheneui.internal.core.GrapheneStartupPolicy;
 import tytoo.grapheneui.internal.mc.McClient;
+import tytoo.grapheneui.internal.url.GrapheneBundledPages;
+import tytoo.grapheneui.internal.url.GrapheneSites;
 import tytoo.grapheneui.internal.world.GrapheneWorldSurfaceManager;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -193,9 +197,11 @@ public final class GrapheneCore implements ClientModInitializer {
             );
         }
 
+        List<String> siteOrigins = checkMounts(modId, config.container());
         GrapheneMod consumer = new GrapheneMod(modId, config);
         CONSUMERS.put(modId, consumer);
         CONSUMER_CONFIGS.put(modId, config);
+        GrapheneSites.register(siteOrigins);
         LOGGER.info("Registered Graphene consumer {}", modId);
         return consumer;
     }
@@ -298,13 +304,106 @@ public final class GrapheneCore implements ClientModInitializer {
     private static Map<String, GrapheneContainerConfig> snapshotContainerConfigs() {
         LinkedHashMap<String, GrapheneContainerConfig> containerConfigs = new LinkedHashMap<>();
         for (Map.Entry<String, GrapheneConfig> consumerConfigEntry : CONSUMER_CONFIGS.entrySet()) {
-            containerConfigs.put(consumerConfigEntry.getKey(), consumerConfigEntry.getValue().container());
+            String consumerId = consumerConfigEntry.getKey();
+            containerConfigs.put(consumerId, withSiteMounts(consumerId, consumerConfigEntry.getValue().container()));
         }
 
         return Map.copyOf(containerConfigs);
     }
 
-    private static GrapheneGlobalConfig mergeGlobalConfig() {
+/**
+ * Returns the config the runtime sees: the mod's sites joined to its bundled pages, each at its site's origin
+ * root. Bundled pages freeze when the runtime starts.
+ */
+private static GrapheneContainerConfig withSiteMounts(String modId, GrapheneContainerConfig containerConfig) {
+    if (containerConfig.sites().isEmpty()) {
+        return containerConfig;
+    }
+
+    GrapheneContainerConfig.Builder builder = GrapheneContainerConfig.builder();
+    containerConfig.http().ifPresentOrElse(builder::http, builder::disableHttp);
+    containerConfig.bundledPages().forEach(builder::bundledPages);
+    containerConfig.proxiedAssets().forEach((urlPrefix, proxy) ->
+            builder.proxiedAssets(urlPrefix, proxy.upstreamBase(), proxy.extensions()));
+    containerConfig.sites().forEach((name, jarDirectory) ->
+            builder.bundledPages(GrapheneSites.urlPrefix(modId, name), jarDirectory));
+    return builder.build();
+}
+
+/**
+ * Checks a new consumer's mounts against its own and every registered consumer's, and returns its site origins.
+ * Fails on a site label that is not a valid DNS label, on a duplicate prefix (bundled, proxied or site), on two
+ * sites with one host, and on any other mod's mount on a site's origin.
+ */
+private static List<String> checkMounts(String modId, GrapheneContainerConfig containerConfig) {
+    List<OwnedMount> newMounts = mounts(modId, containerConfig);
+    List<OwnedMount> existingMounts = new ArrayList<>();
+    for (Map.Entry<String, GrapheneConfig> consumerConfigEntry : CONSUMER_CONFIGS.entrySet()) {
+        existingMounts.addAll(mounts(consumerConfigEntry.getKey(), consumerConfigEntry.getValue().container()));
+    }
+
+    List<OwnedMount> checked = new ArrayList<>(existingMounts);
+    List<String> siteOrigins = new ArrayList<>();
+    for (OwnedMount mount : newMounts) {
+        for (OwnedMount other : checked) {
+            boolean samePrefix = mount.key().equals(other.key());
+            boolean siteOriginTaken = mount.origin().equals(other.origin())
+                    && (mount.site() || other.site())
+                    && (!mount.owner().equals(other.owner()) || mount.site() == other.site());
+            if (samePrefix || siteOriginTaken) {
+                throw new IllegalStateException(
+                        "Graphene consumer " + modId + " " + mount.description() + " collides with "
+                                + other.owner() + " " + other.description()
+                );
+            }
+        }
+
+        checked.add(mount);
+        if (mount.site()) {
+            siteOrigins.add(mount.origin());
+        }
+    }
+
+    return siteOrigins;
+}
+
+private static List<OwnedMount> mounts(String modId, GrapheneContainerConfig containerConfig) {
+    List<OwnedMount> mounts = new ArrayList<>();
+    for (String urlPrefix : containerConfig.bundledPages().keySet()) {
+        mounts.add(new OwnedMount(
+                modId,
+                GrapheneBundledPages.mountKey(urlPrefix),
+                GrapheneBundledPages.mountOrigin(urlPrefix),
+                false,
+                "bundled pages " + urlPrefix
+        ));
+    }
+
+    for (String urlPrefix : containerConfig.proxiedAssets().keySet()) {
+        mounts.add(new OwnedMount(
+                modId,
+                GrapheneBundledPages.mountKey(urlPrefix),
+                GrapheneBundledPages.mountOrigin(urlPrefix),
+                false,
+                "proxied assets " + urlPrefix
+        ));
+    }
+
+    for (String name : containerConfig.sites().keySet()) {
+        String urlPrefix = GrapheneSites.urlPrefix(modId, name);
+        mounts.add(new OwnedMount(
+                modId,
+                GrapheneBundledPages.mountKey(urlPrefix),
+                GrapheneBundledPages.mountOrigin(urlPrefix),
+                true,
+                "site " + name + " (" + urlPrefix + ")"
+        ));
+    }
+
+    return mounts;
+}
+
+private static GrapheneGlobalConfig mergeGlobalConfig() {
         GrapheneGlobalConfig.Builder mergedConfigBuilder = GrapheneGlobalConfig.builder();
         OwnedValue<Path> selectedJcefPath = null;
         OwnedValue<GrapheneRemoteDebugConfig> selectedRemoteDebugConfig = null;
@@ -406,5 +505,8 @@ public final class GrapheneCore implements ClientModInitializer {
     }
 
     private record OwnedValue<T>(T value, String owner) {
+    }
+
+    private record OwnedMount(String owner, String key, String origin, boolean site, String description) {
     }
 }

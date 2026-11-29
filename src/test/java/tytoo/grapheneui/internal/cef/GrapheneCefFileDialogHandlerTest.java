@@ -6,7 +6,6 @@ import tytoo.grapheneui.internal.cef.alert.GrapheneFolderUploadDialogManager;
 
 import java.util.Vector;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class GrapheneCefFileDialogHandlerTest {
@@ -29,7 +28,7 @@ final class GrapheneCefFileDialogHandlerTest {
     }
 
     @Test
-    void ignoresNonFolderDialogs() {
+    void refusesNonFolderDialogsWithoutDialogPolicy() {
         GrapheneCefFileDialogHandler handler = new GrapheneCefFileDialogHandler(new GrapheneFolderUploadDialogManager());
 
         boolean handled = handler.onFileDialog(
@@ -43,6 +42,6 @@ final class GrapheneCefFileDialogHandlerTest {
                 null
         );
 
-        assertFalse(handled);
+        assertTrue(handled);
     }
 }

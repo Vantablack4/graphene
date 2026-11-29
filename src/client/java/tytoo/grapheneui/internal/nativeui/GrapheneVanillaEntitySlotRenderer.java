@@ -12,6 +12,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import tytoo.grapheneui.internal.bundle.GrapheneBundleEntityHandles;
 import tytoo.grapheneui.internal.mc.McClient;
 
 import java.util.HashMap;
@@ -32,7 +33,10 @@ final class GrapheneVanillaEntitySlotRenderer implements GrapheneNativeSlotRende
 
     @Override
     public void render(GrapheneNativeSlotRenderContext context) {
-        Entity entity = entity(context.payload());
+        // Server bundle pages name live entities only by session-issued handles, never by UUID or type.
+        Entity entity = GrapheneBundleEntityHandles.governs(context.owner())
+                ? GrapheneBundleEntityHandles.entity(context.owner(), context.payload())
+                : entity(context.payload());
         if (entity == null) {
             return;
         }

@@ -5,6 +5,7 @@ import org.cef.callback.CefFileDialogCallback;
 import org.cef.handler.CefDialogHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tytoo.grapheneui.internal.browser.GrapheneBrowserPolicy;
 import tytoo.grapheneui.internal.cef.alert.GrapheneFolderUploadDialogManager;
 
 import java.util.Objects;
@@ -30,6 +31,16 @@ final class GrapheneCefFileDialogHandler implements CefDialogHandler {
             Vector<String> ignoredAcceptDescriptions,
             CefFileDialogCallback callback
     ) {
+        if (!GrapheneBrowserPolicy.of(browser).dialogsAllowed()) {
+            // Every mode, the operating system's picker included, is refused unless the surface opted in.
+            if (callback != null) {
+                callback.Cancel();
+            }
+
+            LOGGER.debug("Refused file dialog on a surface without dialogs (mode={}, title={})", mode, title);
+            return true;
+        }
+
         if (mode != FileDialogMode.FILE_DIALOG_OPEN_FOLDER) {
             return false;
         }

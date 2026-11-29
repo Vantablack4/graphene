@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Font;
 import org.joml.Matrix3x2fStack;
+import tytoo.grapheneui.api.nativeui.GrapheneNativeSlots;
 import tytoo.grapheneui.internal.mc.McClient;
 
 final class GrapheneNativeSlotRenderContext {
@@ -12,19 +13,27 @@ final class GrapheneNativeSlotRenderContext {
     private final GrapheneNativeSlotScreenRect bounds;
     private final GrapheneNativeSlotScreenRect visibleBounds;
     private final GrapheneNativeSlotPointer pointer;
+    private final GrapheneNativeSlots owner;
 
     GrapheneNativeSlotRenderContext(
             GuiGraphicsExtractor graphics,
             GrapheneNativeSlot slot,
             GrapheneNativeSlotScreenRect bounds,
             GrapheneNativeSlotScreenRect visibleBounds,
-            GrapheneNativeSlotPointer pointer
+            GrapheneNativeSlotPointer pointer,
+            GrapheneNativeSlots owner
     ) {
         this.graphics = graphics;
         this.slot = slot;
         this.bounds = bounds;
         this.visibleBounds = visibleBounds;
         this.pointer = pointer;
+        this.owner = owner;
+    }
+
+    /** The surface's slot registry this slot belongs to (server bundle surfaces resolve entities by session handle). */
+    GrapheneNativeSlots owner() {
+        return owner;
     }
 
     GuiGraphicsExtractor graphics() {

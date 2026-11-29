@@ -31,7 +31,8 @@ public final class GrapheneCefClientConfig {
         GrapheneCefDownloadHandler downloadHandler = new GrapheneCefDownloadHandler();
         GrapheneCefKeyboardHandler keyboardHandler = new GrapheneCefKeyboardHandler();
         GrapheneCefLifeSpanHandler lifeSpanHandler = new GrapheneCefLifeSpanHandler();
-        GrapheneCefRequestHandler requestHandler = new GrapheneCefRequestHandler(Objects.requireNonNull(bundledPages, "bundledPages"));
+        GrapheneCefRequestHandler requestHandler = new GrapheneCefRequestHandler(Objects.requireNonNull(bundledPages, "bundledPages"), validatedBridgeRuntime);
+        GrapheneBridgeBootstrap.bind(validatedBridgeRuntime);
 
         validatedClient.addLoadHandler(new GrapheneCefLoadHandler(validatedLoadEventBus, validatedBridgeRuntime));
         validatedClient.addDisplayHandler(new GrapheneCefDisplayHandler());

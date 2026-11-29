@@ -18,6 +18,7 @@ import tytoo.grapheneui.api.surface.BrowserSurfaceInputAdapter;
 import tytoo.grapheneui.api.surface.GrapheneLoadListener;
 import tytoo.grapheneui.internal.cef.startup.GrapheneStartupPlaceholder;
 import tytoo.grapheneui.internal.screen.GrapheneScreenBridge;
+import tytoo.grapheneui.internal.surface.GrapheneSurfaceTooltips;
 
 import java.io.Closeable;
 import java.util.Objects;
@@ -169,6 +170,8 @@ public class GrapheneWebViewWidget extends AbstractWidget implements Closeable {
 
         if (!inputAdapter.isPrimaryPointerButtonDown() && isMouseOver(mouseX, mouseY)) {
             inputAdapter.mouseMoved(localX(mouseX), localY(mouseY), getWidth(), getHeight());
+        } else if (!inputAdapter.isPrimaryPointerButtonDown()) {
+            inputAdapter.mouseExited();
         }
 
         if (surface.isLoading()) {
@@ -182,6 +185,7 @@ public class GrapheneWebViewWidget extends AbstractWidget implements Closeable {
         }
 
         surface.render(graphics, getX(), getY(), getWidth(), getHeight());
+        GrapheneSurfaceTooltips.draw(graphics, surface, getX(), getY(), getWidth(), getHeight());
 
         if (isMouseOver(mouseX, mouseY)) {
             graphics.requestCursor(surface.getRequestedCursor());
@@ -272,7 +276,7 @@ public class GrapheneWebViewWidget extends AbstractWidget implements Closeable {
             return false;
         }
 
-        inputAdapter.mouseScrolled(localX(mouseX), localY(mouseY), scrollY, getWidth(), getHeight());
+        inputAdapter.mouseScrolled(localX(mouseX), localY(mouseY), scrollX, scrollY, getWidth(), getHeight());
         return true;
     }
 
@@ -319,6 +323,7 @@ public class GrapheneWebViewWidget extends AbstractWidget implements Closeable {
             screenBridge.graphene$removeWebViewWidget(this);
         }
 
+        GrapheneSurfaceTooltips.clear(surface);
         GrapheneCore.closeOwnedSurfaces(this);
     }
 

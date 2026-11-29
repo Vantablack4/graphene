@@ -61,6 +61,10 @@ final class GrapheneBridgeMessageCodec {
     }
 
     String createOutboundPacketJson(String kind, String id, String channel, JsonElement payload) {
+        return createOutboundPacketJson(kind, id, channel, payload, null);
+    }
+
+    String createOutboundPacketJson(String kind, String id, String channel, JsonElement payload, String coalesce) {
         JsonObject packet = new JsonObject();
         packet.addProperty(FIELD_BRIDGE, GrapheneBridgeProtocol.NAME);
         packet.addProperty("version", GrapheneBridgeProtocol.VERSION);
@@ -69,8 +73,34 @@ final class GrapheneBridgeMessageCodec {
             packet.addProperty("id", id);
         }
         packet.addProperty("channel", channel);
+        if (coalesce != null) {
+            packet.addProperty("coalesce", coalesce);
+        }
         packet.add(FIELD_PAYLOAD, payload == null ? JsonNull.INSTANCE : payload);
         return gson.toJson(packet);
+    }
+
+    String createStatePacketJson(JsonObject state, boolean force) {
+        JsonObject packet = new JsonObject();
+        packet.addProperty(FIELD_BRIDGE, GrapheneBridgeProtocol.NAME);
+        packet.addProperty("version", GrapheneBridgeProtocol.VERSION);
+        packet.addProperty("kind", GrapheneBridgeProtocol.KIND_STATE);
+        packet.addProperty("force", force);
+        packet.add(FIELD_PAYLOAD, state == null ? JsonNull.INSTANCE : state);
+        return gson.toJson(packet);
+    }
+
+    String createPingJson(String id) {
+        JsonObject packet = new JsonObject();
+        packet.addProperty(FIELD_BRIDGE, GrapheneBridgeProtocol.NAME);
+        packet.addProperty("version", GrapheneBridgeProtocol.VERSION);
+        packet.addProperty("kind", GrapheneBridgeProtocol.KIND_PING);
+        packet.addProperty("id", id);
+        return gson.toJson(packet);
+    }
+
+    String toJson(JsonElement element) {
+        return gson.toJson(element);
     }
 
     String createSuccessResponseJson(String requestId, String channel, JsonElement payload) {

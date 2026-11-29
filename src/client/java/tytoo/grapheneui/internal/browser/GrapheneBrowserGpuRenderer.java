@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import tytoo.grapheneui.api.surface.BrowserSurfaceTextureFrame;
+import tytoo.grapheneui.internal.mc.McClient;
 
 import java.awt.image.BufferedImage;
 import java.util.concurrent.CompletableFuture;
@@ -181,8 +182,21 @@ final class GrapheneBrowserGpuRenderer implements AutoCloseable {
         return frameUploader.createScreenshot(snapshot);
     }
 
+    /**
+     * Releases the GPU textures. GPU objects belong to the render thread, and CEF calls {@code onBeforeClose} on its
+     * own thread, so a close from any other thread is deferred to the render thread. Closing twice is harmless.
+     */
     @Override
     public void close() {
+        if (!McClient.isOnMainThread()) {
+            McClient.execute(this::closeOnRenderThread);
+            return;
+        }
+
+        closeOnRenderThread();
+    }
+
+    private void closeOnRenderThread() {
         cachedMainFrameTextureFrame = null;
         cachedMainFrameVersion = Long.MIN_VALUE;
         cachedMainFrameWidth = 0;

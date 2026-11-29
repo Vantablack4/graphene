@@ -48,6 +48,18 @@ final class GrapheneBridgePendingRequests {
         }
     }
 
+    List<CompletableFuture<String>> detachAll() {
+        List<CompletableFuture<String>> detached = new ArrayList<>();
+        for (String requestId : List.copyOf(pendingById.keySet())) {
+            CompletableFuture<String> future = pendingById.remove(requestId);
+            if (future != null) {
+                detached.add(future);
+            }
+        }
+
+        return detached;
+    }
+
     void failAll(Throwable throwable) {
         List<CompletableFuture<String>> pendingFutures = new ArrayList<>(pendingById.values());
         pendingById.clear();

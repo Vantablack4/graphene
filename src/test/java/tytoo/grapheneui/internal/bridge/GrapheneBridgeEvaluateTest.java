@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class GrapheneBridgeEvaluateTest {
     private static final Duration TIMEOUT = Duration.ofMinutes(1);
-    private static final Pattern REQUEST_ID = Pattern.compile("__grapheneBridgeEvaluate\\(\"([^\"]+)\"");
+    private static final Pattern REQUEST_ID = Pattern.compile("__grapheneEvaluate\\((?:null|\"[^\"]*\"), \"([^\"]+)\"");
 
     @Test
     void evaluationWrapsTheScriptAsAnAsyncFunctionBody() {
@@ -32,7 +32,8 @@ final class GrapheneBridgeEvaluateTest {
 
         assertEquals(1, scripts.size());
         String script = scripts.getFirst();
-        assertTrue(script.startsWith("window.__grapheneBridgeEvaluate(\"java-eval-"));
+        assertTrue(script.startsWith("var __grapheneEvaluate = globalThis.__grapheneBridgeEvaluate;"), script);
+        assertTrue(script.contains("__grapheneEvaluate(null, \"java-eval-"), script);
         assertTrue(script.contains("\"graphene:evaluate\", async function () {\nreturn document.title;\n});"));
     }
 

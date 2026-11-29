@@ -15,11 +15,11 @@ import tytoo.grapheneui.api.GrapheneCore;
 import tytoo.grapheneui.api.url.GrapheneClasspathUrls;
 import tytoo.grapheneui.internal.browser.GrapheneOpenTrace;
 import tytoo.grapheneui.internal.logging.GrapheneDebugLogger;
+import tytoo.grapheneui.internal.resource.GrapheneJarResourceCache;
 import tytoo.grapheneui.internal.resource.GrapheneMimeTypes;
 import tytoo.grapheneui.internal.url.GrapheneAppUrls;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Arrays;
 
 public final class GrapheneClasspathSchemeHandlerFactory implements CefSchemeHandlerFactory {
@@ -40,16 +40,25 @@ public final class GrapheneClasspathSchemeHandlerFactory implements CefSchemeHan
     }
 
     static CefResourceHandler bundledResource(String resourcePath) {
-        return new ClasspathResourceHandler(resourcePath);
+        return new ClasspathResourceHandler(resourcePath, null);
+    }
+
+    static CefResourceHandler bundledResource(String resourcePath, String bootstrapScriptTag) {
+        return new ClasspathResourceHandler(resourcePath, bootstrapScriptTag);
     }
 
     static CefResourceHandler refusedResource() {
-        return new ClasspathResourceHandler(REFUSED_RESOURCE_PATH);
+        return new ClasspathResourceHandler(REFUSED_RESOURCE_PATH, null);
     }
 
     @Override
     public CefResourceHandler create(CefBrowser browser, CefFrame frame, String schemeName, CefRequest request) {
-        return new ClasspathResourceHandler(null);
+        String url = request == null ? null : request.getURL();
+        if (GrapheneBridgeBootstrap.isBootstrapRequest(url)) {
+            return GrapheneBridgeBootstrap.bootstrapResource(browser, url);
+        }
+
+        return new ClasspathResourceHandler(null, GrapheneBridgeBootstrap.scriptTagFor(browser, frame, request));
     }
 
     private static final class ClasspathResourceHandler extends CefResourceHandlerAdapter {
@@ -57,14 +66,17 @@ public final class GrapheneClasspathSchemeHandlerFactory implements CefSchemeHan
         private static final String ACCESS_CONTROL_ALLOW_ORIGIN = "Access-Control-Allow-Origin";
         private static final byte[] EMPTY_RESPONSE_BYTES = new byte[0];
         private final String fixedResourcePath;
+        private final String bootstrapScriptTag;
+        private boolean spliced;
         private byte[] responseBytes = EMPTY_RESPONSE_BYTES;
         private int readOffset;
         private boolean resourceFound;
         private String corsAllowOrigin;
         private String mimeType = MIME_TEXT_PLAIN;
 
-        private ClasspathResourceHandler(String fixedResourcePath) {
+        private ClasspathResourceHandler(String fixedResourcePath, String bootstrapScriptTag) {
             this.fixedResourcePath = fixedResourcePath;
+            this.bootstrapScriptTag = bootstrapScriptTag;
         }
 
         private static String resolveMimeType(String path) {
@@ -80,23 +92,25 @@ public final class GrapheneClasspathSchemeHandlerFactory implements CefSchemeHan
             return GrapheneClasspathUrls.normalizeResourcePath(url);
         }
 
-        private static InputStream openResource(String path) {
+        private static byte[] readResource(String path) throws IOException {
             ClassLoader classLoader = GrapheneClasspathSchemeHandlerFactory.class.getClassLoader();
-            InputStream stream = classLoader.getResourceAsStream(path);
-            if (stream != null || path.startsWith(ASSETS_PREFIX)) {
-                return stream;
+            GrapheneJarResourceCache cache = GrapheneJarResourceCache.shared();
+            byte[] bytes = cache.read(classLoader, path);
+            if (bytes != null || path.startsWith(ASSETS_PREFIX)) {
+                return bytes;
             }
 
-            return classLoader.getResourceAsStream(ASSETS_FALLBACK_PREFIX + path);
+            return cache.read(classLoader, ASSETS_FALLBACK_PREFIX + path);
         }
 
         private static ResourceBytesResult readResourceBytes(String path) {
-            try (InputStream inputStream = openResource(path)) {
-                if (inputStream == null) {
+            try {
+                byte[] bytes = readResource(path);
+                if (bytes == null) {
                     return ResourceBytesResult.notFound();
                 }
 
-                return ResourceBytesResult.found(inputStream.readAllBytes());
+                return ResourceBytesResult.found(bytes);
             } catch (IOException exception) {
                 DEBUG_LOGGER.debug("Failed to read classpath resource {}", path, exception);
                 return ResourceBytesResult.notFound();
@@ -126,6 +140,12 @@ public final class GrapheneClasspathSchemeHandlerFactory implements CefSchemeHan
             } else {
                 mimeType = MIME_TEXT_PLAIN;
             }
+            spliced = false;
+            if (resourceFound && bootstrapScriptTag != null && mimeType != null && mimeType.startsWith("text/html")) {
+                byte[] splicedBytes = GrapheneBridgeBootstrap.splice(responseBytes, bootstrapScriptTag);
+                spliced = splicedBytes != responseBytes;
+                responseBytes = splicedBytes;
+            }
             DEBUG_LOGGER.debug(
                     "Classpath request url={} resource={} found={} mimeType={} bytes={}",
                     requestUrl,
@@ -149,6 +169,9 @@ public final class GrapheneClasspathSchemeHandlerFactory implements CefSchemeHan
             }
 
             response.setStatus(200);
+            if (spliced) {
+                response.setHeaderByName("Cache-Control", "no-store", true);
+            }
             if (corsAllowOrigin != null) {
                 // Linux CEF cannot register app: as a standard scheme, so its
                 // documents have an opaque `null` origin. Allow that exact

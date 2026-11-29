@@ -65,12 +65,14 @@ public final class GrapheneBundledPages {
             Map<String, GrapheneProxiedAssets> proxiesByUrlPrefix
     ) {
         List<Mount> mounts = new ArrayList<>();
+        Set<String> mountKeys = new HashSet<>();
         for (Map.Entry<String, String> entry : resourceDirectoriesByUrlPrefix.entrySet()) {
-            mounts.add(mount(entry.getKey(), validateResourceDirectory(entry.getValue()), null));
+            mounts.add(uniqueMount(mountKeys, mount(entry.getKey(), validateResourceDirectory(entry.getValue()), null), entry.getKey()));
         }
 
         for (Map.Entry<String, GrapheneProxiedAssets> entry : proxiesByUrlPrefix.entrySet()) {
-            mounts.add(mount(entry.getKey(), null, Objects.requireNonNull(entry.getValue(), "proxy")));
+            Mount mount = mount(entry.getKey(), null, Objects.requireNonNull(entry.getValue(), "proxy"));
+            mounts.add(uniqueMount(mountKeys, mount, entry.getKey()));
         }
 
         mounts.sort((left, right) -> Integer.compare(right.path().length(), left.path().length()));
@@ -254,6 +256,30 @@ public final class GrapheneBundledPages {
     private static boolean isReservedHost(String host) {
         String lowerCaseHost = host.toLowerCase(Locale.ROOT);
         return lowerCaseHost.endsWith(RESERVED_HOST_SUFFIX) && lowerCaseHost.length() > RESERVED_HOST_SUFFIX.length();
+    }
+
+    /**
+     * Returns the canonical key of a URL prefix (lower-case origin plus path), so two spellings of one prefix compare
+     * equal.
+     */
+    public static String mountKey(String urlPrefix) {
+        URI uri = Objects.requireNonNull(parse(validateUrlPrefix(urlPrefix)), "urlPrefix");
+        return Objects.requireNonNull(GrapheneOrigins.of(urlPrefix), "urlPrefix origin") + uri.getPath();
+    }
+
+    /**
+     * Returns the canonical origin of a URL prefix.
+     */
+    public static String mountOrigin(String urlPrefix) {
+        return Objects.requireNonNull(GrapheneOrigins.of(validateUrlPrefix(urlPrefix)), "urlPrefix origin");
+    }
+
+    private static Mount uniqueMount(Set<String> mountKeys, Mount mount, String urlPrefix) {
+        if (!mountKeys.add(mount.origin() + mount.path())) {
+            throw new IllegalArgumentException("Duplicate Graphene bundled or proxied prefix: " + urlPrefix);
+        }
+
+        return mount;
     }
 
     private static Mount mount(String urlPrefix, String resourceDirectory, GrapheneProxiedAssets proxy) {

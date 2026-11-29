@@ -41,21 +41,22 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
     private final GraphenePaintBuffer paintBuffer;
     private final GrapheneFocusUtil focusUtil = new GrapheneFocusUtil(this::setNativeFocus);
     private final Object dragSessionLock = new Object();
-    private final Rectangle browserRect = new Rectangle(0, 0, 1, 1);
+    // CEF reads the view on its own thread, so the whole view is swapped as one immutable value, never mutated.
+    private volatile ViewState viewState = ViewState.of(GrapheneBrowserViewGeometry.physical(1, 1));
     private final Point screenPoint = new Point(0, 0);
     private volatile int cursorType = Cursor.DEFAULT_CURSOR;
     private boolean resizeInFlight;
     private long inFlightBaseVersion;
     private long inFlightSinceNanos;
     private long lastResizeRecoveryNanos;
-    private int requestedWidth;
-    private int requestedHeight;
+    private GrapheneBrowserViewGeometry requestedGeometry = GrapheneBrowserViewGeometry.physical(1, 1);
     private boolean resizeRequested;
     private CefDragData activeDragData;
     private int activeDragMask = CefDragData.DragOperations.DRAG_OPERATION_NONE;
     private boolean dragTargetEntered;
     private boolean closed = false;
     private volatile GrapheneBrowserPolicy policy = GrapheneBrowserPolicy.DEFAULT;
+    private volatile tytoo.grapheneui.api.surface.BrowserSurfaceMedia mediaPin;
 
 
     @SuppressWarnings("unused") // Util constructor for simple browser creation with default settings.
@@ -135,7 +136,7 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
         this.transparent = transparent;
         this.frameScheduling = Objects.requireNonNull(frameScheduling, "frameScheduling");
         this.performanceMetrics = performanceMetricsEnabled ? new GrapheneBrowserPerformanceMetrics() : null;
-        this.paintBuffer = new GraphenePaintBuffer(performanceMetrics);
+        this.paintBuffer = new GraphenePaintBuffer(performanceMetrics, transparent);
         this.renderer = new GrapheneBrowserGpuRenderer(transparent, performanceMetrics);
     }
 
@@ -179,6 +180,44 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
         this.policy = Objects.requireNonNull(policy, "policy");
     }
 
+    /**
+     * The media features this browser's pages see instead of the operating system's. Call it before
+     * {@link #createImmediately()}; {@link #applyMediaPin()} sends them once the browser exists.
+     */
+    public void setMediaPin(tytoo.grapheneui.api.surface.BrowserSurfaceMedia media) {
+        this.mediaPin = media;
+    }
+
+    /**
+     * Pins the media features through DevTools. Core features go in one call; {@code pointer} and {@code hover}
+     * follow in a second call that also carries the core ones, so if Chromium refuses those two the core pin stays.
+     */
+    public void applyMediaPin() {
+        tytoo.grapheneui.api.surface.BrowserSurfaceMedia media = mediaPin;
+        if (media == null) {
+            return;
+        }
+
+        try {
+            org.cef.browser.CefDevToolsClient client = getDevToolsClient();
+            if (client == null || client.isClosed()) {
+                return;
+            }
+
+            String core = "{\"name\":\"prefers-color-scheme\",\"value\":\"" + media.colorScheme() + "\"},"
+                    + "{\"name\":\"prefers-reduced-motion\",\"value\":\"" + media.reducedMotion() + "\"},"
+                    + "{\"name\":\"forced-colors\",\"value\":\"" + media.forcedColors() + "\"},"
+                    + "{\"name\":\"prefers-contrast\",\"value\":\"" + media.contrast() + "\"}";
+            String input = ",{\"name\":\"pointer\",\"value\":\"" + media.pointer() + "\"},"
+                    + "{\"name\":\"hover\",\"value\":\"" + media.hover() + "\"}";
+            client.executeDevToolsMethod("Emulation.setEmulatedMedia", "{\"features\":[" + core + "]}")
+                    .thenCompose(ignored -> client.executeDevToolsMethod("Emulation.setEmulatedMedia", "{\"features\":[" + core + input + "]}"))
+                    .exceptionally(ignored -> null);
+        } catch (RuntimeException | LinkageError ignored) {
+            // DevTools is unavailable: pages see the system's media features.
+        }
+    }
+
     @Override
     public void createImmediately() {
         setCloseAllowed();
@@ -203,13 +242,27 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
 
     @Override
     public Rectangle getViewRect(CefBrowser browser) {
-        return browserRect;
+        // A copy, so nothing outside can change the shared view rect.
+        return viewState.viewRect().getBounds();
     }
 
     @Override
     public boolean getScreenInfo(CefBrowser browser, CefScreenInfo screenInfo) {
-        screenInfo.Set(1.0, 32, 8, false, browserRect.getBounds(), browserRect.getBounds());
+        ViewState state = viewState;
+        screenInfo.Set(
+                state.geometry().deviceScaleFactor(),
+                32,
+                8,
+                false,
+                state.viewRect().getBounds(),
+                state.viewRect().getBounds()
+        );
         return true;
+    }
+
+    /** The view the browser currently lays out in, with its physical size and device scale factor. */
+    public GrapheneBrowserViewGeometry viewGeometry() {
+        return viewState.geometry();
     }
 
     @Override
@@ -229,7 +282,19 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
 
     @Override
     public void onPopupSize(CefBrowser browser, Rectangle size) {
-        paintBuffer.onPopupSize(size);
+        // CEF gives the popup rect in view (DIP) coordinates but paints it in physical pixels.
+        GrapheneBrowserViewGeometry geometry = viewState.geometry();
+        if (size == null || !geometry.scaled()) {
+            paintBuffer.onPopupSize(size);
+            return;
+        }
+
+        paintBuffer.onPopupSize(new Rectangle(
+                geometry.toPhysical(size.x),
+                geometry.toPhysical(size.y),
+                geometry.toPhysical(size.width),
+                geometry.toPhysical(size.height)
+        ));
     }
 
     @Override
@@ -377,15 +442,24 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
         );
     }
 
+    /** Resizes the browser to lay out at its physical size, with a device scale factor of 1. */
     public void wasResizedTo(int width, int height) {
+        wasResizedTo(GrapheneBrowserViewGeometry.physical(width, height));
+    }
+
+    /**
+     * Resizes the browser to a view: it lays out at the view (DIP) size and paints at the physical size. A change of
+     * only the device scale factor counts as a resize too, since CEF re-reads the screen info when it is resized.
+     */
+    public void wasResizedTo(GrapheneBrowserViewGeometry geometry) {
+        Objects.requireNonNull(geometry, "geometry");
         if (frameScheduling == BrowserSurfaceFrameScheduling.RENDER_DRIVEN) {
-            browserRect.setBounds(0, 0, width, height);
-            super.wasResized(width, height);
+            viewState = ViewState.of(geometry);
+            super.wasResized(geometry.viewWidth(), geometry.viewHeight());
             return;
         }
 
-        requestedWidth = width;
-        requestedHeight = height;
+        requestedGeometry = geometry;
         resizeRequested = true;
         if (!resizeInFlight) {
             syncRequestedSize();
@@ -536,25 +610,26 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
         }
 
         resizeRequested = false;
-        if (browserRect.width == requestedWidth && browserRect.height == requestedHeight) {
+        GrapheneBrowserViewGeometry geometry = requestedGeometry;
+        if (viewState.geometry().equals(geometry)) {
             return;
         }
 
-        browserRect.setBounds(0, 0, requestedWidth, requestedHeight);
+        viewState = ViewState.of(geometry);
         GraphenePaintBuffer.MainFrameInfo latestFrame = paintBuffer.latestMainFrameInfo();
         inFlightBaseVersion = latestFrame == null ? -1L : latestFrame.version();
         resizeInFlight = true;
         inFlightSinceNanos = System.nanoTime();
         lastResizeRecoveryNanos = inFlightSinceNanos;
-        super.wasResized(requestedWidth, requestedHeight);
+        super.wasResized(geometry.viewWidth(), geometry.viewHeight());
     }
 
     private boolean resizeFrameArrived() {
         GraphenePaintBuffer.MainFrameInfo latestFrame = paintBuffer.latestMainFrameInfo();
+        // Painted frames are physical pixels; the view rect is in DIPs when a device scale is set.
         if (latestFrame != null
                 && latestFrame.version() > inFlightBaseVersion
-                && latestFrame.width() == browserRect.width
-                && latestFrame.height() == browserRect.height) {
+                && viewState.geometry().matchesPaintedFrame(latestFrame.width(), latestFrame.height())) {
             resizeInFlight = false;
             return true;
         }
@@ -614,6 +689,13 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
 
         activeDragMask = CefDragData.DragOperations.DRAG_OPERATION_NONE;
         dragTargetEntered = false;
+    }
+
+    /** The view geometry and its DIP rect, swapped together; the rect is never mutated after construction. */
+    private record ViewState(GrapheneBrowserViewGeometry geometry, Rectangle viewRect) {
+        private static ViewState of(GrapheneBrowserViewGeometry geometry) {
+            return new ViewState(geometry, new Rectangle(0, 0, geometry.viewWidth(), geometry.viewHeight()));
+        }
     }
 
 }

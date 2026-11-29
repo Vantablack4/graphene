@@ -24,6 +24,7 @@
     let grapheneNativeSlotsBridgeRetryHandle = 0;
     let grapheneNativeSlotsResizeObserver = null;
     let grapheneNativeSlotsIntersectionObserver = null;
+    let grapheneNativeSlotsMutationObserver = null;
     let grapheneNativeSlotsLifecycleInstalled = false;
     let grapheneNativeSlotsCleanedUp = false;
 
@@ -188,6 +189,117 @@
             visualViewport.addEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
             visualViewport.addEventListener("scroll", grapheneNativeSlotsOnLayoutChanged);
         }
+
+        grapheneNativeSlotsInstallVisibilityWatch();
+    }
+
+    /**
+     * Visibility changes (hidden, visibility, opacity, content-visibility, a class toggle) move no box, so the
+     * resize and intersection observers miss them. Attribute changes and finished transitions or animations
+     * schedule a re-measure instead; the flush is coalesced to one per frame.
+     */
+    function grapheneNativeSlotsInstallVisibilityWatch() {
+        if (typeof document === "undefined") {
+            return;
+        }
+
+        if (typeof document.addEventListener === "function") {
+            document.addEventListener("transitionend", grapheneNativeSlotsOnVisibilityMaybeChanged, true);
+            document.addEventListener("animationend", grapheneNativeSlotsOnVisibilityMaybeChanged, true);
+        }
+
+        if (!grapheneNativeSlotsMutationObserver && typeof globalThis.MutationObserver === "function" && document.documentElement) {
+            try {
+                grapheneNativeSlotsMutationObserver = new MutationObserver(grapheneNativeSlotsOnVisibilityMaybeChanged);
+                grapheneNativeSlotsMutationObserver.observe(document.documentElement, {
+                    attributes: true,
+                    subtree: true,
+                    attributeFilter: ["style", "class", "hidden"]
+                });
+            } catch (error) {
+                grapheneNativeSlotsMutationObserver = null;
+                grapheneNativeSlotsReportSuppressedError("MutationObserver observe failed", error);
+            }
+        }
+    }
+
+    function grapheneNativeSlotsUninstallVisibilityWatch() {
+        if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+            document.removeEventListener("transitionend", grapheneNativeSlotsOnVisibilityMaybeChanged, true);
+            document.removeEventListener("animationend", grapheneNativeSlotsOnVisibilityMaybeChanged, true);
+        }
+
+        if (grapheneNativeSlotsMutationObserver) {
+            try {
+                grapheneNativeSlotsMutationObserver.disconnect();
+            } catch (error) {
+                grapheneNativeSlotsReportSuppressedError("MutationObserver disconnect failed", error);
+            }
+            grapheneNativeSlotsMutationObserver = null;
+        }
+    }
+
+    function grapheneNativeSlotsOnVisibilityMaybeChanged() {
+        // Pages that animate inline styles mutate every frame: flush only when a slot's shown state flipped.
+        let changed = false;
+        grapheneNativeSlotsRecords.forEach(function (record) {
+            const element = record.element;
+            let shown = false;
+            if (grapheneNativeSlotsIsElement(element) && element.isConnected) {
+                try {
+                    shown = grapheneNativeSlotsIsShown(element);
+                } catch (error) {
+                    grapheneNativeSlotsReportSuppressedError("Slot visibility check failed for '" + record.id + "'", error);
+                }
+            }
+
+            if (record.lastShown !== shown) {
+                changed = true;
+            }
+        });
+
+        if (changed) {
+            grapheneNativeSlotsScheduleFlush("visibility");
+        }
+    }
+
+    /**
+     * Whether the element renders at all: not display:none or [hidden] (on it or an ancestor), not
+     * visibility:hidden, not opacity:0 (on it or an ancestor) and not skipped by content-visibility.
+     */
+    function grapheneNativeSlotsIsShown(element) {
+        if (typeof element.checkVisibility === "function") {
+            return element.checkVisibility({
+                contentVisibilityAuto: true,
+                opacityProperty: true,
+                visibilityProperty: true,
+                checkOpacity: true,
+                checkVisibilityCSS: true
+            });
+        }
+
+        if (element.hidden) {
+            return false;
+        }
+
+        if (typeof globalThis.getComputedStyle !== "function") {
+            return true;
+        }
+
+        const style = globalThis.getComputedStyle(element);
+        if (style.visibility === "hidden" || style.visibility === "collapse" || style.display === "none") {
+            return false;
+        }
+
+        let node = element;
+        while (node && node.nodeType === 1) {
+            if (Number(globalThis.getComputedStyle(node).opacity) === 0) {
+                return false;
+            }
+            node = node.parentElement;
+        }
+
+        return true;
     }
 
     function grapheneNativeSlotsUninstallLifecycle() {
@@ -212,6 +324,8 @@
             visualViewport.removeEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
             visualViewport.removeEventListener("scroll", grapheneNativeSlotsOnLayoutChanged);
         }
+
+        grapheneNativeSlotsUninstallVisibilityWatch();
     }
 
     function grapheneNativeSlotsEnsureObservers() {
@@ -709,11 +823,13 @@
         let rect = null;
         let clip = null;
         let hasArea = false;
+        let shown = false;
 
         if (connected) {
             try {
                 rect = grapheneNativeSlotsRectSnapshot(element.getBoundingClientRect());
                 clip = grapheneNativeSlotsClipRect(element);
+                shown = grapheneNativeSlotsIsShown(element);
                 hasArea = rect.width > 0 && rect.height > 0
                     && (clip === null || (clip.width > 0 && clip.height > 0
                         && rect.right > clip.left && rect.left < clip.right
@@ -725,7 +841,8 @@
         }
 
         const intersection = record.intersection;
-        const visible = connected && hasArea && (intersection ? intersection.isIntersecting : true);
+        record.lastShown = shown;
+        const visible = connected && hasArea && shown && (intersection ? intersection.isIntersecting : true);
 
         return {
             id: record.id,

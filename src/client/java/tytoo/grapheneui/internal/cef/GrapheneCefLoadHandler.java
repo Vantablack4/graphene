@@ -28,6 +28,14 @@ final class GrapheneCefLoadHandler extends CefLoadHandlerAdapter {
         return frame == null || frame.isMain();
     }
 
+    private static String frameUrl(CefBrowser browser, CefFrame frame) {
+        try {
+            return frame != null ? frame.getURL() : browser.getURL();
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
     private static int browserIdentifier(CefBrowser browser) {
         try {
             return browser.getIdentifier();
@@ -66,13 +74,15 @@ final class GrapheneCefLoadHandler extends CefLoadHandlerAdapter {
                 transitionType
         );
         traceMainFrame(browser, frame, "load.start.cef");
+        if (isMainFrame(frame)) {
+            // The commit is where the bridge's per-document contract starts; it runs here, on the CEF thread, so the
+            // installer reaches the new document before anything on the render thread could talk to it.
+            bridgeRuntime.onMainFrameCommit(browser, frameUrl(browser, frame));
+        }
 
         McClient.runOnMainThread(() -> {
             traceMainFrame(browser, frame, "load.start.main");
             loadEventBus.onLoadStart(browser, frame, transitionType);
-            if (isMainFrame(frame)) {
-                bridgeRuntime.onLoadStart(browser);
-            }
         });
     }
 
@@ -85,13 +95,13 @@ final class GrapheneCefLoadHandler extends CefLoadHandlerAdapter {
                 httpStatusCode
         );
         traceMainFrame(browser, frame, "load.end.cef");
+        if (isMainFrame(frame)) {
+            bridgeRuntime.onMainFrameLoadEnd(browser);
+        }
 
         McClient.runOnMainThread(() -> {
             traceMainFrame(browser, frame, "load.end.main");
             loadEventBus.onLoadEnd(browser, frame, httpStatusCode);
-            if (isMainFrame(frame)) {
-                bridgeRuntime.onLoadEnd(browser);
-            }
         });
     }
 

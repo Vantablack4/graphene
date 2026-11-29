@@ -12,14 +12,21 @@
   },
   "license": "MIT",
   "icon": "assets/graphene-ui/icon.png",
-  "environment": "client",
+  "environment": "*",
   "entrypoints": {
+    "main": [
+      "tytoo.grapheneui.server.GrapheneServerInit"
+    ],
     "client": [
-      "tytoo.grapheneui.api.GrapheneCore"
+      "tytoo.grapheneui.api.GrapheneCore",
+      "tytoo.grapheneui.internal.bundle.GrapheneBundleClientInit"
     ]
   },
   "mixins": [
-    "graphene-ui.client.mixins.json"
+    {
+      "config": "graphene-ui.client.mixins.json",
+      "environment": "client"
+    }
   ],
   "depends": {
     "fabricloader": ">=0.19.2",

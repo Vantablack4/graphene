@@ -7,6 +7,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.jspecify.annotations.NonNull;
 import tytoo.grapheneui.api.config.GrapheneHttpConfig;
 import tytoo.grapheneui.api.runtime.GrapheneHttpServer;
+import tytoo.grapheneui.internal.resource.GrapheneJarResourceCache;
 import tytoo.grapheneui.internal.resource.GrapheneMimeTypes;
 
 import java.io.IOException;
@@ -32,6 +33,7 @@ public final class GrapheneHttpServerRuntime implements GrapheneHttpServer, Auto
     private static final String HEADER_ACCEPT_RANGES = "Accept-Ranges";
     private static final String HEADER_CONTENT_RANGE = "Content-Range";
     private static final String HEADER_RANGE = "Range";
+    private static final String HEADER_HOST = "Host";
     private static final String CONTENT_TYPE_TEXT_PLAIN = "text/plain";
     private static final byte[] EMPTY_BYTES = new byte[0];
     private static final GrapheneHttpServerRuntime DISABLED = new GrapheneHttpServerRuntime("", -1, "", null, false);
@@ -72,10 +74,10 @@ public final class GrapheneHttpServerRuntime implements GrapheneHttpServer, Auto
         InetAddress bindAddress = resolveLoopbackAddress(mergedConfig.bindHost());
         HttpServer server = createServer(mergedConfig, bindAddress);
         Map<String, HttpMount> mounts = createMounts(validatedConsumerConfigs);
-        server.createContext(PATH_DELIMITER, new RoutingHttpHandler(mounts));
+        int boundPort = server.getAddress().getPort();
+        server.createContext(PATH_DELIMITER, new RoutingHttpHandler(mounts, bindAddress, boundPort));
         server.start();
 
-        int boundPort = server.getAddress().getPort();
         String baseUrl = buildBaseUrl(mergedConfig.baseUrlScheme(), bindAddress.getHostAddress(), boundPort);
         return new GrapheneHttpServerRuntime(
                 bindAddress.getHostAddress(),
@@ -163,6 +165,60 @@ public final class GrapheneHttpServerRuntime implements GrapheneHttpServer, Auto
         );
     }
 
+    /**
+     * Whether a request's {@code Host} header names the bound loopback literal and port, so a page on another host
+     * name that a DNS rebinding points at loopback cannot read from the server. Only IP literals are accepted (no
+     * name is ever resolved); {@code [::1]} and its long form both match an IPv6 bind. A missing header is refused.
+     */
+    static boolean isBoundLoopbackHost(String hostHeader, InetAddress bindAddress, int boundPort) {
+        if (hostHeader == null || bindAddress == null) {
+            return false;
+        }
+
+        String value = hostHeader.strip();
+        String hostPart;
+        String portPart;
+        if (value.startsWith("[")) {
+            int close = value.indexOf(']');
+            if (close < 0) {
+                return false;
+            }
+
+            hostPart = value.substring(1, close);
+            String rest = value.substring(close + 1);
+            if (!rest.startsWith(":")) {
+                return false;
+            }
+            portPart = rest.substring(1);
+        } else {
+            int colon = value.lastIndexOf(':');
+            if (colon < 0 || value.indexOf(':') != colon) {
+                return false;
+            }
+
+            hostPart = value.substring(0, colon);
+            portPart = value.substring(colon + 1);
+        }
+
+        if (!portPart.equals(Integer.toString(boundPort))) {
+            return false;
+        }
+
+        if (bindAddress instanceof Inet6Address) {
+            if (!value.startsWith("[") || !hostPart.matches("[0-9A-Fa-f:.]+")) {
+                return false;
+            }
+
+            try {
+                return InetAddress.getByName(hostPart).equals(bindAddress);
+            } catch (UnknownHostException exception) {
+                return false;
+            }
+        }
+
+        return hostPart.equals(bindAddress.getHostAddress());
+    }
+
     private static InetAddress resolveLoopbackAddress(String host) {
         try {
             InetAddress address = InetAddress.getByName(host);
@@ -211,18 +267,13 @@ public final class GrapheneHttpServerRuntime implements GrapheneHttpServer, Auto
         }
     }
 
-    private static InputStream openClasspathResource(String path) {
-        ClassLoader classLoader = GrapheneHttpServerRuntime.class.getClassLoader();
-        return classLoader.getResourceAsStream(path);
-    }
-
     private static ResourceResponse loadClasspathResource(String normalizedPath) {
-        try (InputStream inputStream = openClasspathResource(normalizedPath)) {
-            if (inputStream == null) {
+        try {
+            byte[] payload = GrapheneJarResourceCache.shared().read(GrapheneHttpServerRuntime.class.getClassLoader(), normalizedPath);
+            if (payload == null) {
                 return new ResourceResponse(404, CONTENT_TYPE_TEXT_PLAIN, EMPTY_BYTES);
             }
 
-            byte[] payload = inputStream.readAllBytes();
             String contentType = GrapheneMimeTypes.resolve(normalizedPath);
             return new ResourceResponse(200, contentType, payload);
         } catch (IOException ignored) {
@@ -353,6 +404,10 @@ public final class GrapheneHttpServerRuntime implements GrapheneHttpServer, Auto
             }
         }
 
+        protected boolean acceptsHost(String hostHeader) {
+            return true;
+        }
+
         @Override
         public final void handle(HttpExchange exchange) throws IOException {
             if (exchange == null) {
@@ -360,6 +415,12 @@ public final class GrapheneHttpServerRuntime implements GrapheneHttpServer, Auto
             }
 
             try (exchange) {
+                if (!acceptsHost(exchange.getRequestHeaders().getFirst(HEADER_HOST))) {
+                    // DNS rebinding: a page on another name that resolves to loopback must not read these resources.
+                    send(exchange, 421, CONTENT_TYPE_TEXT_PLAIN, "Misdirected Request".getBytes(StandardCharsets.UTF_8), false);
+                    return;
+                }
+
                 String method = exchange.getRequestMethod();
                 boolean isHeadRequest = "HEAD".equalsIgnoreCase(method);
                 boolean isGetRequest = "GET".equalsIgnoreCase(method);
@@ -499,8 +560,18 @@ public final class GrapheneHttpServerRuntime implements GrapheneHttpServer, Auto
         private final AssetHttpHandler assetHttpHandler = new AssetHttpHandler();
         private final ModHttpHandler modHttpHandler;
 
-        private RoutingHttpHandler(Map<String, HttpMount> mounts) {
+        private final InetAddress bindAddress;
+        private final int boundPort;
+
+        private RoutingHttpHandler(Map<String, HttpMount> mounts, InetAddress bindAddress, int boundPort) {
             this.modHttpHandler = new ModHttpHandler(mounts);
+            this.bindAddress = Objects.requireNonNull(bindAddress, "bindAddress");
+            this.boundPort = boundPort;
+        }
+
+        @Override
+        protected boolean acceptsHost(String hostHeader) {
+            return isBoundLoopbackHost(hostHeader, bindAddress, boundPort);
         }
 
         @Override
