@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
@@ -22,6 +23,9 @@ import java.util.UUID;
 
 final class GrapheneVanillaEntitySlotRenderer implements GrapheneNativeSlotRenderer {
     private static final Identifier PLAYER_IDENTIFIER = Identifier.fromNamespaceAndPath("minecraft", "player");
+
+    // Vanilla arms sway outward by 0.05 + 0.05 cos(0.09 age), which is nothing here.
+    private static final float STILL_AGE_TICKS = (float) (Math.PI / 0.09);
 
     private final Map<Identifier, Entity> entitiesByIdentifier = new HashMap<>();
     private ClientLevel cachedLevel;
@@ -53,8 +57,14 @@ final class GrapheneVanillaEntitySlotRenderer implements GrapheneNativeSlotRende
         boolean followAlways = "always".equalsIgnoreCase(GrapheneNativeSlotJson.stringValue(renderOptions, null, "followMouse"));
         boolean followMouse = followAlways || GrapheneNativeSlotJson.booleanValue(renderOptions, true, "followMouse");
         boolean pointerActive = followAlways ? context.pointerAvailable() : context.hasPointerInside();
+        boolean facesViewer = "viewer".equalsIgnoreCase(GrapheneNativeSlotJson.stringValue(renderOptions, null, "facing"));
 
         context.withScissor(() -> {
+            if (facesViewer && entity instanceof LivingEntity) {
+                drawFacingViewer(context, entity, scale, offsetY);
+                return;
+            }
+
             if (followMouse && pointerActive && entity instanceof LivingEntity livingEntity) {
                 InventoryScreen.extractEntityInInventoryFollowsMouse(
                         context.graphics(),
@@ -81,6 +91,48 @@ final class GrapheneVanillaEntitySlotRenderer implements GrapheneNativeSlotRende
 
             context.graphics().entity(state, scale, translation, rotation, null, bounds.x(), bounds.y(), bounds.right(), bounds.bottom());
         });
+    }
+
+    /**
+     * {@code facing: "viewer"}: the entity stands straight and looks at the viewer wherever the pointer is, at exactly
+     * {@code scale} screen pixels per block (not rounded) around the slot's exact middle. Like the inventory, it is
+     * drawn at its type's own size, whatever its scale attribute.
+     */
+    private static void drawFacingViewer(GrapheneNativeSlotRenderContext context, Entity entity, float scale, float offsetY) {
+        EntityRenderState state = McClient.mc().getEntityRenderDispatcher().extractEntity(entity, 1.0F);
+        state.shadowPieces.clear();
+        state.outlineColor = EntityRenderState.NO_OUTLINE;
+        state.nameTag = null;
+        if (state instanceof LivingEntityRenderState living) {
+            faceViewer(living);
+        }
+        if (!GrapheneNativeSlotJson.booleanValue(context.renderOptions(), true, "idle")) {
+            standStill(state);
+        }
+
+        GrapheneNativeSlotScreenRect bounds = context.bounds();
+        Vector3f translation = new Vector3f(
+                (float) (context.centreX() - (bounds.x() + bounds.right()) / 2.0) / scale,
+                state.boundingBoxHeight / 2.0F + offsetY + (float) (context.centreY() - (bounds.y() + bounds.bottom()) / 2.0) / scale,
+                0.0F
+        );
+        Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
+        context.graphics().entity(state, scale, translation, rotation, null, bounds.x(), bounds.y(), bounds.right(), bounds.bottom());
+    }
+
+    /** {@code idle: false}: no idle sway, with the arms against the body, where the sway passes every cycle. */
+    static void standStill(EntityRenderState state) {
+        state.ageInTicks = STILL_AGE_TICKS;
+    }
+
+    static void faceViewer(LivingEntityRenderState state) {
+        state.bodyRot = 180.0F;
+        state.yRot = 0.0F;
+        state.xRot = 0.0F;
+        state.walkAnimationSpeed = 0.0F;
+        state.boundingBoxWidth /= state.scale;
+        state.boundingBoxHeight /= state.scale;
+        state.scale = 1.0F;
     }
 
     private Entity entity(JsonObject payload) {
