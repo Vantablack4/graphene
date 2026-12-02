@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alpha</title>
+<style>
+  html, body { width: 100%; height: 100%; margin: 0; background: transparent; }
+  /* Four translucent quarters and an opaque one, over the screen's solid backdrop. */
+  .layer { position: fixed; top: 0; bottom: 0; width: 20%; }
+  #white-half { left: 0; background: rgba(255, 255, 255, 0.5); }
+  #dim { left: 20%; background: rgba(10, 7, 9, 0.35); }
+  #red-quarter { left: 40%; background: rgba(255, 0, 0, 0.25); }
+  #gold-most { left: 60%; background: rgba(225, 190, 123, 0.8); }
+  #opaque { left: 80%; background: #392a32; }
+</style>
+</head>
+<body>
+<div class="layer" id="white-half"></div>
+<div class="layer" id="dim"></div>
+<div class="layer" id="red-quarter"></div>
+<div class="layer" id="gold-most"></div>
+<div class="layer" id="opaque"></div>
+</body>
+</html>

@@ -225,7 +225,8 @@ final class GrapheneBrowserGpuRenderer implements AutoCloseable {
         float v0 = (float) sourceY / textureHeight;
         float v1 = (float) (sourceY + sourceHeight) / textureHeight;
 
-        graphics.blit(
+        GraphenePremultipliedBlit.blit(
+                graphics,
                 texture.view(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST),
                 x,

@@ -13,6 +13,7 @@ public final class BrowserSurfaceSizingState {
     private int resolutionWidth;
     private int resolutionHeight;
     private boolean autoResolution;
+    private double guiPixelScale;
     private boolean customViewBox;
 
     public BrowserSurfaceSizingState(
@@ -255,12 +256,47 @@ public final class BrowserSurfaceSizingState {
     /** Maps a browser input coordinate (physical pixels, or DIPs with a device scale) back to the surface. */
     public double toSurfaceX(double browserX, int renderedWidth) {
         double physicalX = usesDeviceScale() ? browserX * browserViewGeometry().deviceScaleFactor() : browserX;
-        return BrowserSurfaceViewportMapper.unmapCoordinate(physicalX, renderedWidth, viewBox.x, viewBox.width);
+        return BrowserSurfaceViewportMapper.unmapCoordinate(physicalX, drawnWidth(renderedWidth), viewBox.x, viewBox.width);
     }
 
     public double toSurfaceY(double browserY, int renderedHeight) {
         double physicalY = usesDeviceScale() ? browserY * browserViewGeometry().deviceScaleFactor() : browserY;
-        return BrowserSurfaceViewportMapper.unmapCoordinate(physicalY, renderedHeight, viewBox.y, viewBox.height);
+        return BrowserSurfaceViewportMapper.unmapCoordinate(physicalY, drawnHeight(renderedHeight), viewBox.y, viewBox.height);
+    }
+
+    /**
+     * The window pixels per GUI pixel the surface is drawn at, or 0 when it is not drawn in the GUI (a world surface).
+     * With it, a frame within one GUI pixel of its slot is drawn at one browser pixel per window pixel, see
+     * {@link #drawnWidth(int)}.
+     */
+    public void setGuiPixelScale(double guiPixelScale) {
+        this.guiPixelScale = Double.isFinite(guiPixelScale) && guiPixelScale > 0.0 ? guiPixelScale : 0.0;
+    }
+
+    /**
+     * The width, in GUI pixels, the view box is drawn at in a slot {@code renderedWidth} GUI pixels wide. A GUI that is
+     * not a whole number of GUI pixels wide (a 1280 px window at GUI Scale 3 is 427 GUI px, 1281 window px) gives the
+     * browser the window's own width, so the slot is up to one GUI pixel wider than the frame; stretching the frame
+     * across it would double one column of pixels and shift everything right of it. Such a frame is drawn at its own
+     * size instead, one browser pixel per window pixel. Any other difference (a deliberately scaled surface) keeps the
+     * frame stretched to the slot. The pointer needs no such correction: Minecraft maps the window onto the GUI by the
+     * same ratio ({@code 427 / 1280}) that {@link #toBrowserX} undoes.
+     */
+    public double drawnWidth(int renderedWidth) {
+        return drawnExtent(renderedWidth, viewBox.width);
+    }
+
+    public double drawnHeight(int renderedHeight) {
+        return drawnExtent(renderedHeight, viewBox.height);
+    }
+
+    private double drawnExtent(int renderedSize, int sourceSize) {
+        if (guiPixelScale <= 0.0 || renderedSize <= 0 || sourceSize <= 0) {
+            return renderedSize;
+        }
+
+        double exact = sourceSize / guiPixelScale;
+        return Math.abs(exact - renderedSize) < 1.0 ? exact : renderedSize;
     }
 
     private static int cssSize(int surfaceSize, double cssPixelsPerSurfacePixel) {

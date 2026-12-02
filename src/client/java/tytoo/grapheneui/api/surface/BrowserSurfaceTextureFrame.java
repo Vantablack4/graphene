@@ -4,6 +4,11 @@ import net.minecraft.resources.Identifier;
 
 import java.util.Objects;
 
+/**
+ * A browser's current frame as a texture and the UV rectangle it fills. The texture holds Chromium's premultiplied
+ * alpha (each pixel's colour already multiplied by its alpha), so draw it with a premultiplied blend
+ * ({@code ONE, ONE_MINUS_SRC_ALPHA}), e.g. {@code RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA} in the GUI.
+ */
 @SuppressWarnings("unused")
 public final class BrowserSurfaceTextureFrame {
     private final Identifier textureId;

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pixel exact</title>
+<style>
+  html, body { width: 100%; height: 100%; margin: 0; background: #000; overflow: hidden; }
+  .line { position: fixed; top: 0; bottom: 0; width: 1px; }
+  #left { left: 100px; background: #ff0000; }
+  #middle { left: 700px; background: #00ff00; }
+  #right { right: 24px; background: #0000ff; }
+  #bottom { position: fixed; left: 0; right: 0; bottom: 24px; height: 1px; background: #ffff00; }
+</style>
+</head>
+<body>
+<div class="line" id="left"></div>
+<div class="line" id="middle"></div>
+<div class="line" id="right"></div>
+<div id="bottom"></div>
+<script>
+  (function connect() {
+    const bridge = globalThis.grapheneBridge;
+    if (!bridge) {
+      setTimeout(connect, 4);
+      return;
+    }
+    const report = (event) => bridge.emit("test:pointer", {
+      x: event ? event.clientX : -1,
+      y: event ? event.clientY : -1,
+      width: innerWidth,
+      height: innerHeight
+    });
+    document.addEventListener("mousemove", report);
+    bridge.onReady(() => report(null));
+    report(null);
+  })();
+</script>
+</body>
+</html>

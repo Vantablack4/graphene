@@ -10,7 +10,9 @@
     ],
     "fabric-client-gametest": [
       "tytoo.grapheneuitest.BridgeCallerClientGameTest",
-      "tytoo.grapheneuitest.OpenTimingClientGameTest"
+      "tytoo.grapheneuitest.OpenTimingClientGameTest",
+      "tytoo.grapheneuitest.PremultipliedAlphaClientGameTest",
+      "tytoo.grapheneuitest.PixelExactClientGameTest"
     ]
   },
   "depends": {
