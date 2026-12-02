@@ -23,6 +23,16 @@ final class GrapheneNativeSlotBoundsMapper {
         ), target);
     }
 
+    /** The middle of a slot's DOM rect in screen pixels, not rounded, or null when nothing can be drawn. */
+    static double[] centre(
+            GrapheneNativeSlotDomRect rect,
+            GrapheneNativeSlotViewport viewport,
+            GrapheneNativeSlotRenderTarget target
+    ) {
+        double[] edges = screenEdges(rect, viewport, target);
+        return edges == null ? null : new double[] {(edges[0] + edges[2]) / 2.0, (edges[1] + edges[3]) / 2.0};
+    }
+
     /**
      * Maps a clip rect like {@link #map}, but rounds inward, so a clip edge that falls inside a
      * screen pixel never lets a slot draw past the edge the page shows.
