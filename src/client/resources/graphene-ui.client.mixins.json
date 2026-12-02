@@ -3,6 +3,8 @@
   "package": "tytoo.grapheneui.internal.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "GuiGraphicsExtractorInvoker",
+    "GuiGraphicsExtractorStateAccessor",
     "KeyboardHandlerMixin",
     "MinecraftScreenOpenMixin",
     "MinecraftWorldSurfaceInputMixin",

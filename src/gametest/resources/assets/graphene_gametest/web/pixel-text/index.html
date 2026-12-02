@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" data-graphene-pixel-text>
+<head>
+<meta charset="utf-8">
+<title>Pixel text</title>
+<style>
+  html, body { margin: 0; background: #000; color: #fff; overflow: hidden; font: 16px monospace; }
+  #flex { display: flex; justify-content: center; width: 101px; margin-left: 0.25px; }
+  #block { width: 103px; text-align: center; margin-left: 0.4px; }
+  #inline { margin-left: 7.3px; }
+  .row { display: flex; justify-content: flex-end; width: 301px; }
+  .tag { display: flex; align-items: center; padding: 0 7.5px; border: 1px solid #fff; }
+  #wrap { width: 123px; text-align: center; }
+  .face { display: flex; align-items: center; justify-content: center; width: 117px; height: 30px; background: #333; }
+</style>
+</head>
+<body>
+<div id="flex">abc</div>
+<div id="block">abcd</div>
+<div><span id="inline">abcde</span></div>
+<div class="face" id="face">ab</div>
+<div class="row"><div class="tag" id="tag">abcde</div></div>
+<div id="wrap">abcdef abc abcdefgh ab abcde</div>
+<script>
+  (function connect() {
+    const bridge = globalThis.grapheneBridge;
+    if (!bridge) {
+      setTimeout(connect, 4);
+      return;
+    }
+    const report = () => {
+      const rects = {};
+      for (const id of ["flex", "block", "inline", "face", "tag", "wrap"]) {
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById(id));
+        Array.from(range.getClientRects()).filter((rect) => rect.width && rect.height < 60).forEach((rect, line) => {
+          rects[id + line] = rect.left * devicePixelRatio;
+        });
+      }
+      const tag = document.getElementById("tag").getBoundingClientRect();
+      const box = document.getElementById("face").getBoundingClientRect();
+      bridge.emit("test:text", { rects, script: !!globalThis.__graphenePixelText, zoom: globalThis.grapheneSurface ? globalThis.grapheneSurface.zoom : 0,
+        ratio: devicePixelRatio, faceWidth: box.width, tagWidth: tag.width });
+    };
+    bridge.onReady(report);
+    setInterval(report, 100);
+  })();
+</script>
+</body>
+</html>

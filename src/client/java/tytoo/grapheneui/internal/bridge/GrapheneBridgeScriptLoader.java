@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Builds the page-side scripts: bridge.js runs as the body of a function that receives the install record and the
- * surface-state apply function; native-slots.js and mouse.js each run in their own function, so running the whole
+ * surface-state apply function; native-slots.js, mouse.js and pixel-text.js each run in their own function, so running the whole
  * set again in one document is harmless.
  */
 final class GrapheneBridgeScriptLoader {
@@ -17,6 +17,7 @@ final class GrapheneBridgeScriptLoader {
     private static final String BRIDGE_SCRIPT = load("assets/graphene-ui/bridge/bridge.js");
     private static final String NATIVE_SLOTS_SCRIPT = load("assets/graphene-ui/bridge/native-slots.js");
     private static final String MOUSE_SCRIPT = load("assets/graphene-ui/bridge/mouse.js");
+    private static final String PIXEL_TEXT_SCRIPT = load("assets/graphene-ui/bridge/pixel-text.js");
 
     private GrapheneBridgeScriptLoader() {
     }
@@ -26,7 +27,8 @@ final class GrapheneBridgeScriptLoader {
      * (a JavaScript function expression) as the surface-state apply function.
      */
     static String bundle(String installJson, String applySurfaceSource) {
-        StringBuilder builder = new StringBuilder(BRIDGE_SCRIPT.length() + NATIVE_SLOTS_SCRIPT.length() + MOUSE_SCRIPT.length() + 512);
+        StringBuilder builder = new StringBuilder(BRIDGE_SCRIPT.length() + NATIVE_SLOTS_SCRIPT.length() + MOUSE_SCRIPT.length()
+                + PIXEL_TEXT_SCRIPT.length() + 512);
         builder.append("(function (__grapheneInstall, __grapheneApplySurface) {\n")
                 .append(BRIDGE_SCRIPT)
                 .append("\n})(")
@@ -39,6 +41,9 @@ final class GrapheneBridgeScriptLoader {
                 .append("\n})();\n")
                 .append("(function () {\n")
                 .append(MOUSE_SCRIPT)
+                .append("\n})();\n")
+                .append("(function () {\n")
+                .append(PIXEL_TEXT_SCRIPT)
                 .append("\n})();\n");
         return builder.toString();
     }

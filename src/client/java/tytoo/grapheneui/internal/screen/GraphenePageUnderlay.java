@@ -1,6 +1,7 @@
 package tytoo.grapheneui.internal.screen;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import tytoo.grapheneui.internal.browser.GraphenePremultipliedBlit;
 import tytoo.grapheneui.api.surface.BrowserSurface;
 import tytoo.grapheneui.api.surface.BrowserSurfaceTextureFrame;
 import tytoo.grapheneui.api.widget.GrapheneWebViewWidget;
@@ -53,7 +54,8 @@ public final class GraphenePageUnderlay {
         }
 
         if (frame != null) {
-            graphics.blit(
+            GraphenePremultipliedBlit.blit(
+                    graphics,
                     frame.textureId(),
                     outgoing.getX(),
                     outgoing.getY(),

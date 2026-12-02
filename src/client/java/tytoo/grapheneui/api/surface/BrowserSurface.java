@@ -800,6 +800,18 @@ public final class BrowserSurface implements AutoCloseable {
 
     private void pushRender(ProfilerFiller profiler, GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
         profiler.push("render");
+        // A frame within one GUI pixel of its slot is drawn at one browser pixel per window pixel (see
+        // BrowserSurfaceSizingState.drawnWidth), not stretched across the slot.
+        sizingState.setGuiPixelScale(McWindowScale.guiScale());
+        float scaleX = (float) (sizingState.drawnWidth(width) / width);
+        float scaleY = (float) (sizingState.drawnHeight(height) / height);
+        boolean pixelExact = scaleX != 1.0F || scaleY != 1.0F;
+        if (pixelExact) {
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(x, y);
+            graphics.pose().scale(scaleX, scaleY);
+            graphics.pose().translate(-x, -y);
+        }
         try {
             browser.render(
                     graphics,
@@ -827,6 +839,9 @@ public final class BrowserSurface implements AutoCloseable {
                     sizingState.viewBoxHeight()
             );
         } finally {
+            if (pixelExact) {
+                graphics.pose().popMatrix();
+            }
             profiler.pop();
         }
     }

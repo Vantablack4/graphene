@@ -11,6 +11,7 @@ final class GrapheneNativeSlotRenderContext {
     private final GuiGraphicsExtractor graphics;
     private final GrapheneNativeSlot slot;
     private final GrapheneNativeSlotScreenRect bounds;
+    private final double[] centre;
     private final GrapheneNativeSlotScreenRect visibleBounds;
     private final GrapheneNativeSlotPointer pointer;
     private final GrapheneNativeSlots owner;
@@ -19,6 +20,7 @@ final class GrapheneNativeSlotRenderContext {
             GuiGraphicsExtractor graphics,
             GrapheneNativeSlot slot,
             GrapheneNativeSlotScreenRect bounds,
+            double[] centre,
             GrapheneNativeSlotScreenRect visibleBounds,
             GrapheneNativeSlotPointer pointer,
             GrapheneNativeSlots owner
@@ -26,6 +28,7 @@ final class GrapheneNativeSlotRenderContext {
         this.graphics = graphics;
         this.slot = slot;
         this.bounds = bounds;
+        this.centre = centre;
         this.visibleBounds = visibleBounds;
         this.pointer = pointer;
         this.owner = owner;
@@ -46,6 +49,15 @@ final class GrapheneNativeSlotRenderContext {
 
     GrapheneNativeSlotScreenRect bounds() {
         return bounds;
+    }
+
+    /** The slot's exact middle, which is between screen pixels when its box is not on them ({@link #bounds()} is whole). */
+    double centreX() {
+        return centre[0];
+    }
+
+    double centreY() {
+        return centre[1];
     }
 
     String slotId() {
