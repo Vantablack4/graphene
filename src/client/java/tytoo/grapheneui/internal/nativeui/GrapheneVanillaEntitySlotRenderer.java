@@ -1,10 +1,12 @@
 package tytoo.grapheneui.internal.nativeui;
 
 import com.google.gson.JsonObject;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
@@ -15,6 +17,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import tytoo.grapheneui.internal.bundle.GrapheneBundleEntityHandles;
 import tytoo.grapheneui.internal.mc.McClient;
+import tytoo.grapheneui.internal.mixin.GuiGraphicsExtractorStateAccessor;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -24,6 +27,7 @@ import java.util.UUID;
 final class GrapheneVanillaEntitySlotRenderer implements GrapheneNativeSlotRenderer {
     private static final Identifier PLAYER_IDENTIFIER = Identifier.fromNamespaceAndPath("minecraft", "player");
 
+    private static final int FULL_BRIGHT = 0xF000F0;
     // Vanilla arms sway outward by 0.05 + 0.05 cos(0.09 age), which is nothing here.
     private static final float STILL_AGE_TICKS = (float) (Math.PI / 0.09);
 
@@ -117,7 +121,31 @@ final class GrapheneVanillaEntitySlotRenderer implements GrapheneNativeSlotRende
                 0.0F
         );
         Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
+        if ("front".equalsIgnoreCase(GrapheneNativeSlotJson.stringValue(context.renderOptions(), null, "light"))) {
+            drawFrontLit(context, state, scale, translation, rotation);
+            return;
+        }
         context.graphics().entity(state, scale, translation, rotation, null, bounds.x(), bounds.y(), bounds.right(), bounds.bottom());
+    }
+
+    /** {@code light: "front"}: the texture's own colours on what faces the viewer. */
+    private static void drawFrontLit(
+            GrapheneNativeSlotRenderContext context,
+            EntityRenderState state,
+            float scale,
+            Vector3f translation,
+            Quaternionf rotation
+    ) {
+        GrapheneNativeSlotScreenRect bounds = context.bounds();
+        GrapheneNativeSlotScreenRect visible = context.visibleBounds();
+        ScreenRectangle scissor = new ScreenRectangle(visible.x(), visible.y(), visible.width(), visible.height());
+        state.lightCoords = FULL_BRIGHT;
+        ((GuiGraphicsExtractorStateAccessor) context.graphics()).graphene$guiRenderState().addPicturesInPictureState(
+                new GrapheneFrontLitEntityState(
+                        state, translation, rotation,
+                        bounds.x(), bounds.y(), bounds.right(), bounds.bottom(), scale, scissor,
+                        PictureInPictureRenderState.getBounds(bounds.x(), bounds.y(), bounds.right(), bounds.bottom(), scissor)
+                ));
     }
 
     /** {@code idle: false}: no idle sway, with the arms against the body, where the sway passes every cycle. */

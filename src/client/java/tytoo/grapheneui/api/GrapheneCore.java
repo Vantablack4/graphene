@@ -2,6 +2,7 @@ package tytoo.grapheneui.api;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.resources.Identifier;
@@ -13,6 +14,7 @@ import tytoo.grapheneui.internal.cef.GrapheneCefRuntime;
 import tytoo.grapheneui.internal.core.GrapheneCoreServices;
 import tytoo.grapheneui.internal.core.GrapheneStartupPolicy;
 import tytoo.grapheneui.internal.mc.McClient;
+import tytoo.grapheneui.internal.nativeui.GrapheneFrontLitEntityRenderer;
 import tytoo.grapheneui.internal.url.GrapheneBundledPages;
 import tytoo.grapheneui.internal.url.GrapheneSites;
 import tytoo.grapheneui.internal.world.GrapheneWorldSurfaceManager;
@@ -501,6 +503,7 @@ private static GrapheneGlobalConfig mergeGlobalConfig() {
 
     @Override
     public void onInitializeClient() {
+        PictureInPictureRendererRegistry.register(context -> new GrapheneFrontLitEntityRenderer(context.bufferSource()));
         ClientLifecycleEvents.CLIENT_STARTED.register(ignoredClient -> startIfConsumersRegistered());
     }
 
