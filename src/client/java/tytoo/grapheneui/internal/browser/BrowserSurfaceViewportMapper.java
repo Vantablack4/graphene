@@ -4,7 +4,7 @@ final class BrowserSurfaceViewportMapper {
     private BrowserSurfaceViewportMapper() {
     }
 
-    static int mapCoordinate(double coordinate, int renderedSize, int sourceStart, int sourceSize) {
+    static int mapCoordinate(double coordinate, double renderedSize, int sourceStart, int sourceSize) {
         if (renderedSize <= 0 || sourceSize <= 0) {
             return sourceStart;
         }
@@ -21,7 +21,7 @@ final class BrowserSurfaceViewportMapper {
      */
     static int mapCoordinateToView(
             double coordinate,
-            int renderedSize,
+            double renderedSize,
             int sourceStart,
             int sourceSize,
             double deviceScaleFactor,
@@ -37,7 +37,7 @@ final class BrowserSurfaceViewportMapper {
         return Math.clamp(viewCoordinate, 0, viewSize - 1);
     }
 
-    static double unmapCoordinate(double coordinate, int renderedSize, int sourceStart, int sourceSize) {
+    static double unmapCoordinate(double coordinate, double renderedSize, int sourceStart, int sourceSize) {
         if (renderedSize <= 0 || sourceSize <= 0) {
             return 0.0;
         }
