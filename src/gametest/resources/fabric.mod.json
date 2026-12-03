@@ -9,6 +9,8 @@
       "tytoo.grapheneuitest.GrapheneGameTestClient"
     ],
     "fabric-client-gametest": [
+      "tytoo.grapheneuitest.HudKitClientGameTest",
+      "tytoo.grapheneuitest.HudPlacementClientGameTest",
       "tytoo.grapheneuitest.BridgeCallerClientGameTest",
       "tytoo.grapheneuitest.OpenTimingClientGameTest",
       "tytoo.grapheneuitest.PremultipliedAlphaClientGameTest",

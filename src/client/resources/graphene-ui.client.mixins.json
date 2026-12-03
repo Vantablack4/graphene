@@ -3,12 +3,17 @@
   "package": "tytoo.grapheneui.internal.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "BossHealthOverlayAccessor",
+    "ChatComponentAccessor",
     "GuiGraphicsExtractorInvoker",
     "GuiGraphicsExtractorStateAccessor",
+    "GuiHudAccessor",
     "KeyboardHandlerMixin",
     "MinecraftScreenOpenMixin",
     "MinecraftWorldSurfaceInputMixin",
     "ScreenMixin",
+    "SubtitleOverlayAccessor",
+    "ToastManagerAccessor",
     "WindowMixin"
   ],
   "injectors": {
