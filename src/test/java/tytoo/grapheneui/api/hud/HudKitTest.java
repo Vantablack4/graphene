@@ -15,15 +15,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The HUD kit's numbers: the design's own, and what gives way when something stands in the way. */
 class HudKitTest {
     @Test
-    void aFontPixelTakesTheDesignsShareOfTheWindow() {
+    void aFontPixelIsTheGuiScaleWhereTheWindowHoldsTheHud() {
+        assertEquals(1, HudCanvas.pixelFor(1280, 720, 1));
         assertEquals(2, HudCanvas.pixelFor(1280, 720, 2));
-        assertEquals(2, HudCanvas.pixelFor(1280, 720, 3));
-        assertEquals(3, HudCanvas.pixelFor(1920, 1080, 4));
+        assertEquals(3, HudCanvas.pixelFor(1280, 720, 3));
+        assertEquals(3, HudCanvas.pixelFor(1366, 768, 3));
         assertEquals(2, HudCanvas.pixelFor(1920, 1080, 2));
-        assertEquals(4, HudCanvas.pixelFor(2560, 1440, 5));
-        assertEquals(6, HudCanvas.pixelFor(3840, 2160, 8));
+        assertEquals(4, HudCanvas.pixelFor(1920, 1080, 4));
+        assertEquals(5, HudCanvas.pixelFor(2560, 1440, 5));
+        assertEquals(4, HudCanvas.pixelFor(3440, 1440, 4));
+        assertEquals(8, HudCanvas.pixelFor(3840, 2160, 8));
         assertEquals(2, HudCanvas.pixelFor(854, 480, 2));
         assertEquals(1, HudCanvas.pixelFor(854, 480, 1));
+        assertEquals(2, HudCanvas.pixelFor(1024, 768, 3));
+        assertEquals(1, HudCanvas.pixelFor(640, 480, 2));
+        assertEquals(1, HudCanvas.pixelFor(320, 240, 1));
     }
 
     @Test
@@ -70,12 +76,20 @@ class HudKitTest {
 
     @Test
     void everySpotIsWhereTheDesignHasIt() {
-        assertEquals(new HudArea(914, 338, 334, 142), HudSpot.LOOK.wish(1280, 720, 334, 142, null));
-        assertEquals(new HudArea(32, 32, 320, 236), HudSpot.TOP_LEFT.wish(1280, 720, 320, 236, null));
-        assertEquals(390, HudSpot.BESIDE_TOP_LEFT.wish(1280, 720, 500, 150, new HudArea(32, 32, 340, 74)).x());
-        assertEquals(new HudArea(948, 32, 300, 68), HudSpot.TOP_RIGHT.wish(1280, 720, 300, 68, null));
-        assertEquals(new HudArea(1128, 660, 120, 28), HudSpot.PROMPTS.wish(1280, 720, 120, 28, null));
-        assertEquals(new HudArea(534, 596, 212, 96), HudSpot.BOTTOM_CENTRE.wish(1280, 720, 212, 96, null));
+        assertEquals(new HudArea(914, 338, 334, 142), HudSpot.LOOK.wish(1280, 720, 334, 142));
+        assertEquals(new HudArea(32, 32, 320, 236), HudSpot.TOP_LEFT.wish(1280, 720, 320, 236));
+        assertEquals(390, HudSpot.BESIDE_TOP_LEFT.wish(1280, 720, 500, 150).x());
+        assertEquals(new HudArea(948, 32, 300, 68), HudSpot.TOP_RIGHT.wish(1280, 720, 300, 68));
+        assertEquals(new HudArea(1128, 660, 120, 28), HudSpot.PROMPTS.wish(1280, 720, 120, 28));
+        assertEquals(new HudArea(534, 592, 212, 96), HudSpot.BOTTOM_CENTRE.wish(1280, 720, 212, 96));
+    }
+
+    @Test
+    void theCardStands137UnitsRightOfTheCrosshairOnAnyWindow() {
+        assertEquals(new HudArea(960 + 274, 518, 334, 142), HudSpot.LOOK.wish(1920, 1080, 334, 142));
+        assertEquals(new HudArea(1280 + 274 + 34, 698, 300, 142), HudSpot.LOOK.wish(2560, 1440, 300, 142));
+        assertEquals(new HudArea(853 - 32 - 334, 218, 334, 142), HudSpot.LOOK.wish(853, 480, 334, 142));
+        assertEquals(new HudArea(664, 32, 584, 656), HudSpot.LOOK.room(1280, 720, HudSpot.LOOK.wish(1280, 720, 334, 142), 32));
     }
 
     @Test
@@ -105,9 +119,9 @@ class HudKitTest {
 
     @Test
     void promptsOnlyMoveUp() {
-        HudArea wish = HudSpot.PROMPTS.wish(854, 480, 300, 28, null);
+        HudArea wish = HudSpot.PROMPTS.wish(854, 480, 300, 28);
         HudArea hotbar = new HudArea(245, 360, 364, 120);
-        HudArea place = HudPlaces.nearest(wish, HudSpot.PROMPTS.room(854, 480, wish), List.of(hotbar), 16);
+        HudArea place = HudPlaces.nearest(wish, HudSpot.PROMPTS.room(854, 480, wish, 8), List.of(hotbar), 16);
         assertNotNull(place);
         assertEquals(wish.x(), place.x());
         assertEquals(360 - 16, place.bottom());

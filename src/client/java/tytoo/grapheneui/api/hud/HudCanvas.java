@@ -18,8 +18,9 @@ import java.util.List;
 
 /**
  * Draws in the design's own pixels: its window is 1280x720, and two of its pixels make one pixel of Minecraft's font.
- * How many window pixels that is follows the window's size and never exceeds the player's GUI scale; every edge lands
- * on a whole window pixel, so nothing is ever blurred. Draws only; it never touches the web engine.
+ * How many window pixels that is follows the player's GUI scale, stepped down only where the window has less room than
+ * the HUD needs; every edge lands on a whole window pixel, so nothing is ever blurred. Draws only; it never touches the
+ * web engine.
  */
 public final class HudCanvas {
     /** Design pixels in one pixel of the font. */
@@ -33,9 +34,9 @@ public final class HudCanvas {
     private static final Identifier HEADING_ID = Identifier.fromNamespaceAndPath("graphene-ui", "hud_heading");
     private static final FontDescription HEADING_FONT = new FontDescription.Resource(HEADING_ID);
     private static final int[][] AROUND = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}, {2, 2}, {-2, 2}, {2, -2}, {-2, -2}};
-    private static final int DESIGN_WIDTH = 640;
-    private static final int DESIGN_HEIGHT = 360;
-    private static final int LEAST_PIXEL = 2;
+    /** The room the HUD needs, in pixels of the font. */
+    private static final int LEAST_WIDTH = 400;
+    private static final int LEAST_HEIGHT = 240;
     private static final int FAINTEST_TEXT = 4;
 
     private final GuiGraphicsExtractor gui;
@@ -72,20 +73,14 @@ public final class HudCanvas {
         return new HudCanvas(gui, font, guiScale, pixel, windowWidth, windowHeight, 1.0D);
     }
 
-    /** Window pixels in one pixel of the font: the share of the window the design has, at most the GUI scale. */
+    /** Window pixels in one pixel of the font: the GUI scale, or less where the window would not hold 400x240 of them. */
     public static int pixelFor(int windowWidth, int windowHeight, int guiScale) {
-        int design = (int) Math.round(Math.min(windowWidth / (double) DESIGN_WIDTH, windowHeight / (double) DESIGN_HEIGHT));
-        return Math.clamp(design, Math.min(LEAST_PIXEL, guiScale), guiScale);
+        return Math.max(1, Math.min(guiScale, Math.min(windowWidth / LEAST_WIDTH, windowHeight / LEAST_HEIGHT)));
     }
 
     /** The same canvas, drawing everything fainter. */
     public HudCanvas faded(double factor) {
         return new HudCanvas(gui, font, guiScale, pixel, windowWidth, windowHeight, alpha * factor);
-    }
-
-    /** The same window, drawing with so many window pixels for one of the font. */
-    HudCanvas at(int otherPixel) {
-        return otherPixel == pixel ? this : new HudCanvas(gui, font, guiScale, otherPixel, windowWidth, windowHeight, alpha);
     }
 
     public GuiGraphicsExtractor gui() {
