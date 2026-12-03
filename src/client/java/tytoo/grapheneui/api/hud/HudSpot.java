@@ -46,8 +46,8 @@ public enum HudSpot {
     /** Where something standing here may go when its own place is taken, so far from the window's edges. */
     HudArea room(int windowWidth, int windowHeight, HudArea wish, int edge) {
         return switch (this) {
-            case LOOK -> new HudArea(windowWidth / 2 + HudFrame.CROSSHAIR, HudFrame.EDGE,
-                    widest(windowWidth), windowHeight - 2 * HudFrame.EDGE);
+            case LOOK -> new HudArea(windowWidth / 2 + HudFrame.CROSSHAIR, edge,
+                    widest(windowWidth), windowHeight - 2 * edge);
             case BOTTOM_CENTRE, PROMPTS -> new HudArea(wish.x(), edge, wish.width(), wish.bottom() - edge);
             default -> new HudArea(edge, edge, windowWidth - 2 * edge, windowHeight - 2 * edge);
         };

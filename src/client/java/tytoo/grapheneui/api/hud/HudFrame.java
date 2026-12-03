@@ -15,7 +15,7 @@ import java.util.function.Supplier;
  * One frame of the HUD set, shared by every mod that draws in it. It decides where each HUD stands, so that none covers
  * another, the crosshair, the hotbar and what is round it, chat, the scoreboard, boss bars, effects, pop-up notices or
  * subtitles, and who may stand at a place that only holds one. Where there is no room, a panel gets narrower and its text
- * wraps; text never gets smaller. Only as a last resort it covers what comes and goes, such as chat, and nothing else.
+ * wraps; text never gets smaller. Only as a last resort it covers something: first what comes and goes, such as chat.
  *
  * <pre>{@code
  * HudFrame frame = HudFrame.of(gui);
@@ -160,6 +160,7 @@ public final class HudFrame {
         }
         if (place == null) place = find(spot, wide, panel.height(canvas, wide), false);
         if (place == null) place = find(spot, least, panel.height(canvas, least), false);
+        if (place == null && spot != HudSpot.BESIDE_TOP_LEFT) place = inside(spot, wide, panel.height(canvas, wide));
         if (place == null) return null;
         take(owner, spot, place, panel::describe);
         panel.draw(place.canvas(), place.area());
@@ -248,6 +249,18 @@ public final class HudFrame {
         if (area == null) area = HudPlaces.nearest(wish, room, obstacles, BETWEEN);
         if (area == null) area = HudPlaces.nearest(wish, room, obstacles, LEAST_BETWEEN);
         return area == null ? null : new Place(canvas, area);
+    }
+
+    /** No room at all: it stays in the window, as near its own place as it can, rather than out of sight. */
+    private Place inside(HudSpot spot, int width, int height) {
+        HudArea wish = spot.wish(canvas.width(), canvas.height(), width, height);
+        int foot = canvas.height() - LEAST_EDGE;
+        for (HudArea still : gameAreas(false)) {
+            if (still.y() - height - LEAST_BETWEEN >= LEAST_EDGE && still.y() > canvas.height() / 2) foot = Math.min(foot, still.y() - LEAST_BETWEEN);
+        }
+        int lowest = Math.max(LEAST_EDGE, foot - height);
+        int rightmost = Math.max(LEAST_EDGE, canvas.width() - LEAST_EDGE - width);
+        return new Place(canvas, new HudArea(Math.clamp(wish.x(), LEAST_EDGE, rightmost), Math.clamp(wish.y(), LEAST_EDGE, lowest), width, height));
     }
 
     private void take(String owner, HudSpot spot, Place place, Supplier<List<String>> lines) {

@@ -89,7 +89,7 @@ class HudKitTest {
         assertEquals(new HudArea(960 + 274, 518, 334, 142), HudSpot.LOOK.wish(1920, 1080, 334, 142));
         assertEquals(new HudArea(1280 + 274 + 34, 698, 300, 142), HudSpot.LOOK.wish(2560, 1440, 300, 142));
         assertEquals(new HudArea(853 - 32 - 334, 218, 334, 142), HudSpot.LOOK.wish(853, 480, 334, 142));
-        assertEquals(new HudArea(664, 32, 584, 656), HudSpot.LOOK.room(1280, 720, HudSpot.LOOK.wish(1280, 720, 334, 142), 8));
+        assertEquals(new HudArea(664, 32, 584, 656), HudSpot.LOOK.room(1280, 720, HudSpot.LOOK.wish(1280, 720, 334, 142), 32));
     }
 
     @Test
