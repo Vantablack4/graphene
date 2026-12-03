@@ -1,11 +1,16 @@
 package tytoo.grapheneuitest;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import tytoo.grapheneui.api.GrapheneCore;
 import tytoo.grapheneui.api.config.GrapheneConfig;
 import tytoo.grapheneui.api.config.GrapheneContainerConfig;
+import tytoo.grapheneui.api.hud.HudFrame;
 
 import java.util.Set;
+import java.util.function.Consumer;
 
 public final class GrapheneGameTestClient implements ClientModInitializer {
     static final String OWNED_SITE = "https://graphene-bundled.invalid";
@@ -13,8 +18,15 @@ public final class GrapheneGameTestClient implements ClientModInitializer {
     static final String PROXY_PREFIX = OWNED_SITE + "/cdn/";
     static final UpstreamAssetServer UPSTREAM = UpstreamAssetServer.start();
 
+    /** Drawn on the real HUD while set. */
+    static volatile Consumer<HudFrame> liveHud;
+
     @Override
     public void onInitializeClient() {
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("graphene_gametest", "hud"), (graphics, delta) -> {
+            Consumer<HudFrame> hud = liveHud;
+            if (hud != null && HudFrame.visible(Minecraft.getInstance())) hud.accept(HudFrame.of(graphics));
+        });
         GrapheneCore.register(
                 GrapheneGameTestClient.class,
                 GrapheneConfig.builder()
