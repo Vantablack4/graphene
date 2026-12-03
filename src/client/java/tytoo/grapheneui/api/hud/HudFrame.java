@@ -14,8 +14,8 @@ import java.util.function.Supplier;
 /**
  * One frame of the HUD set, shared by every mod that draws in it. It decides where each HUD stands, so that none covers
  * another, the crosshair, the hotbar and what is round it, chat, the scoreboard, boss bars, effects, pop-up notices or
- * subtitles, and who may stand at a place that only holds one. Where there is no room, a panel gets narrower and then
- * smaller rather than cover something else.
+ * subtitles, and who may stand at a place that only holds one. Where there is no room, a panel gets narrower and its text
+ * wraps; text never gets smaller. Only as a last resort it covers what comes and goes, such as chat, and nothing else.
  *
  * <pre>{@code
  * HudFrame frame = HudFrame.of(gui);
@@ -29,15 +29,16 @@ public final class HudFrame {
     public static final int LEAST_EDGE = 8;
     /** Between two HUDs, and between a HUD and the game's own. */
     public static final int BETWEEN = 16;
-    /** Between a panel in the top left corner and the one beside it. */
-    static final int BESIDE = 18;
-    /** From the window's foot to what stands above the hotbar. */
-    static final int LOW_EDGE = 28;
+    /** The least of that when there is no more room. */
+    private static final int LEAST_BETWEEN = 4;
     /** From the crosshair up to the top of the panel beside it. */
     static final int LOOK_RISE = 22;
+    /** From the crosshair to the left edge of a full card beside it. */
+    static final int LOOK_LEFT = 274;
     /** The panel beside the crosshair stays so far from it. */
     static final int CROSSHAIR = 24;
-    private static final int READABLE_PROMPT = 260;
+    private static final int WIDEST_PROMPT = 300;
+    private static final int LEAST_PROMPT = 120;
     private static final int LEAST_WIDTH = 120;
     private static final int NARROWER = 6;
     private static final long FRESH_NANOS = 250_000_000L;
@@ -53,11 +54,13 @@ public final class HudFrame {
     private final Map<HudSpot, Wish> wishes = new EnumMap<>(HudSpot.class);
     private final Map<HudSpot, Wish> lastWishes;
     private final Map<HudSpot, String> holders = new EnumMap<>(HudSpot.class);
-    private final List<HudArea> game = new ArrayList<>();
+    /** The hotbar and what is round it, and the crosshair. */
+    private final List<HudArea> fixed = new ArrayList<>();
+    /** The game's displays that come and go. */
+    private final List<HudArea> passing = new ArrayList<>();
     private final List<Taken> taken = new ArrayList<>();
     /** What was drawn in the frame before and not yet in this one, so that the order does not matter. */
     private final List<Taken> expected = new ArrayList<>();
-    private HudArea topLeft;
     private boolean measured;
     private boolean hotbarGone;
     private int promptsTop;
@@ -72,7 +75,7 @@ public final class HudFrame {
     private record Drawn(String owner, HudSpot spot, HudArea area, Supplier<List<String>> lines, long nanos) {
     }
 
-    /** A place to draw at, and the canvas to draw on: one with smaller pixels where there was no room. */
+    /** A place to draw at, and the canvas to draw on. */
     public record Place(HudCanvas canvas, HudArea area) {
     }
 
@@ -147,20 +150,16 @@ public final class HudFrame {
     }
 
     private Place stand(String owner, HudSpot spot, HudPanel panel) {
+        int wide = panel.width(canvas, Math.max(LEAST_WIDTH, spot.widest(canvas.width())));
+        int least = Math.max(LEAST_WIDTH, wide * 2 / 3);
         Place place = null;
-        for (int pixel = canvas.pixel(); pixel >= 1 && place == null; pixel--) {
-            HudCanvas on = canvas.at(pixel);
-            int widest = spot.widest(on.width());
-            if (widest < LEAST_WIDTH && pixel > 1) continue;
-            int wide = panel.width(on, Math.max(LEAST_WIDTH, widest));
-            place = find(on, spot, wide, panel.height(on, wide));
-            // Narrower first, so its text keeps its size and wraps.
-            int least = Math.max(LEAST_WIDTH, wide * 2 / 3);
-            for (int step = 1; step <= NARROWER && place == null; step++) {
-                int narrow = wide - (wide - least) * step / NARROWER;
-                place = find(on, spot, narrow, panel.height(on, narrow));
-            }
+        for (int step = 0; step <= NARROWER && place == null; step++) {
+            // Narrower, so its text keeps its size and wraps.
+            int narrow = wide - Math.max(0, wide - least) * step / NARROWER;
+            place = find(spot, narrow, panel.height(canvas, narrow), true);
         }
+        if (place == null) place = find(spot, wide, panel.height(canvas, wide), false);
+        if (place == null) place = find(spot, least, panel.height(canvas, least), false);
         if (place == null) return null;
         take(owner, spot, place, panel::describe);
         panel.draw(place.canvas(), place.area());
@@ -175,10 +174,8 @@ public final class HudFrame {
      */
     public Place place(String owner, HudSpot spot, int priority, int width, int height, Supplier<List<String>> lines) {
         if (!claim(owner, spot, priority)) return null;
-        Place place = null;
-        for (int pixel = canvas.pixel(); pixel >= 1 && place == null; pixel--) {
-            place = find(canvas.at(pixel), spot, width, height);
-        }
+        Place place = find(spot, width, height, true);
+        if (place == null) place = find(spot, width, height, false);
         if (place != null) take(owner, spot, place, lines);
         return place;
     }
@@ -195,20 +192,21 @@ public final class HudFrame {
     public void prompts(String owner, List<HudPrompt> prompts) {
         if (prompts.isEmpty() || !claim(owner, HudSpot.PROMPTS, 0)) return;
         HudPrompt.Stack stack = new HudPrompt.Stack(canvas, prompts, widestPrompt());
-        HudArea wish = HudSpot.PROMPTS.wish(canvas.width(), canvas.height(), stack.width(), stack.height(), null);
+        HudArea wish = HudSpot.PROMPTS.wish(canvas.width(), canvas.height(), stack.width(), stack.height());
         if (promptsTop > 0) wish = new HudArea(wish.x(), promptsTop - HudPrompt.ROW_GAP - stack.height(), wish.width(), wish.height());
-        HudArea free = HudPlaces.nearest(wish, HudSpot.PROMPTS.room(canvas.width(), canvas.height(), wish),
-                gameAreas(canvas), BETWEEN);
-        HudArea area = free == null ? wish : free;
+        HudArea room = HudSpot.PROMPTS.room(canvas.width(), canvas.height(), wish, LEAST_EDGE);
+        HudArea area = HudPlaces.nearest(wish, room, gameAreas(true), BETWEEN);
+        if (area == null) area = HudPlaces.nearest(wish, room, gameAreas(false), BETWEEN);
+        if (area == null) area = wish;
         promptsTop = area.y();
         take(owner, HudSpot.PROMPTS, new Place(canvas, area), () -> lines(prompts));
         stack.draw(canvas, area.right(), area.y());
     }
 
-    /** They wrap rather than leave the corner right of the hotbar, unless that is too narrow to read. */
+    /** They wrap rather than reach the hotbar. */
     private int widestPrompt() {
         int corner = (int) (canvas.width() / 2 - canvas.fromGui(HOTBAR_HALF)) - BETWEEN - EDGE;
-        return Math.max(corner, Math.min(canvas.width() / 3, READABLE_PROMPT));
+        return Math.clamp(corner, LEAST_PROMPT, WIDEST_PROMPT);
     }
 
     private static List<String> lines(List<HudPrompt> prompts) {
@@ -239,37 +237,43 @@ public final class HudFrame {
         return true;
     }
 
-    private Place find(HudCanvas on, HudSpot spot, int width, int height) {
-        HudArea wish = spot.wish(on.width(), on.height(), width, height, topLeft == null ? null : on.fromWindow(topLeft));
-        List<HudArea> obstacles = gameAreas(on);
-        for (Taken one : taken) obstacles.add(on.fromWindow(one.area()));
-        for (Taken one : expected) obstacles.add(on.fromWindow(one.area()));
-        HudArea area = HudPlaces.nearest(wish, spot.room(on.width(), on.height(), wish), obstacles, BETWEEN);
-        return area == null ? null : new Place(on, area);
+    /** @param clearOfPassing whether to keep clear of what comes and goes, such as chat */
+    private Place find(HudSpot spot, int width, int height, boolean clearOfPassing) {
+        HudArea wish = spot.wish(canvas.width(), canvas.height(), width, height);
+        List<HudArea> obstacles = gameAreas(clearOfPassing);
+        for (Taken one : taken) obstacles.add(canvas.fromWindow(one.area()));
+        for (Taken one : expected) obstacles.add(canvas.fromWindow(one.area()));
+        HudArea area = HudPlaces.nearest(wish, spot.room(canvas.width(), canvas.height(), wish, EDGE), obstacles, BETWEEN);
+        HudArea room = spot.room(canvas.width(), canvas.height(), wish, LEAST_EDGE);
+        if (area == null) area = HudPlaces.nearest(wish, room, obstacles, BETWEEN);
+        if (area == null) area = HudPlaces.nearest(wish, room, obstacles, LEAST_BETWEEN);
+        return area == null ? null : new Place(canvas, area);
     }
 
     private void take(String owner, HudSpot spot, Place place, Supplier<List<String>> lines) {
         HudArea window = place.canvas().toWindow(place.area());
         expected.removeIf(was -> was.owner().equals(owner) && was.spot() == spot);
         taken.add(new Taken(owner, spot, window));
-        if (spot == HudSpot.TOP_LEFT) topLeft = window;
         DRAWN.values().removeIf(old -> since - old.nanos() > FRESH_NANOS);
         DRAWN.put(owner + '@' + spot, new Drawn(owner, spot, window, lines, System.nanoTime()));
     }
 
-    /** The game's own displays, in this canvas's pixels. */
-    private List<HudArea> gameAreas(HudCanvas on) {
+    /** The game's own displays, in the canvas's pixels. */
+    private List<HudArea> gameAreas(boolean withPassing) {
         if (!measured) {
             measured = true;
-            game.clear();
+            fixed.clear();
+            passing.clear();
             GuiGraphicsExtractor gui = canvas.gui();
-            HudGame.Sink sink = (left, top, width, height) -> game.add(canvas.guiToWindow(left, top, width, height));
-            if (!hotbarGone) HudGame.hotbar(gui.guiWidth(), gui.guiHeight(), sink);
-            HudGame.crosshair(gui.guiWidth(), gui.guiHeight(), sink);
-            HudGame.others(Minecraft.getInstance(), gui.guiWidth(), gui.guiHeight(), sink);
+            HudGame.Sink still = (left, top, width, height) -> fixed.add(canvas.guiToWindow(left, top, width, height));
+            if (!hotbarGone) HudGame.hotbar(gui.guiWidth(), gui.guiHeight(), still);
+            HudGame.crosshair(gui.guiWidth(), gui.guiHeight(), still);
+            HudGame.others(Minecraft.getInstance(), gui.guiWidth(), gui.guiHeight(),
+                    (left, top, width, height) -> passing.add(canvas.guiToWindow(left, top, width, height)));
         }
-        List<HudArea> areas = new ArrayList<>(game.size() + taken.size() + expected.size());
-        for (HudArea area : game) areas.add(on.fromWindow(area));
+        List<HudArea> areas = new ArrayList<>(fixed.size() + passing.size() + taken.size() + expected.size());
+        for (HudArea area : fixed) areas.add(canvas.fromWindow(area));
+        if (withPassing) for (HudArea area : passing) areas.add(canvas.fromWindow(area));
         return areas;
     }
 }

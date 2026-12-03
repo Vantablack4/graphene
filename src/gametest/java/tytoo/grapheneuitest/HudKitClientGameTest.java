@@ -35,7 +35,7 @@ public final class HudKitClientGameTest implements FabricClientGameTest {
 
     private static final Size DESIGN = new Size("design", 1280, 720, 2);
     private static final Size[] OTHERS = {
-        new Size("720-gui3", 1280, 720, 3), new Size("1080-gui2", 1920, 1080, 2), new Size("1080-gui3", 1920, 1080, 3),
+        new Size("720-gui1", 1280, 720, 1), new Size("720-gui3", 1280, 720, 3), new Size("1080-gui1", 1920, 1080, 1), new Size("1080-gui2", 1920, 1080, 2), new Size("1080-gui3", 1920, 1080, 3),
         new Size("1080-gui4", 1920, 1080, 4), new Size("1440-gui4", 2560, 1440, 4), new Size("1440-gui5", 2560, 1440, 5),
         new Size("480-gui1", 854, 480, 1), new Size("480-gui2", 854, 480, 2), new Size("768-gui2", 1024, 768, 2),
         new Size("768-gui3", 1024, 768, 3)

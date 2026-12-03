@@ -19,6 +19,7 @@ import tytoo.grapheneui.api.hud.HudSpot;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -33,6 +34,7 @@ public final class HudPlacementClientGameTest implements FabricClientGameTest {
     private record Size(int width, int height, int guiScale) {
     }
 
+    private static final int ROOM_FOR_ALL = 450;
     private static final Size[] SIZES = {new Size(1280, 720, 2), new Size(1920, 1080, 4), new Size(2560, 1440, 4),
         new Size(854, 480, 2), new Size(1024, 768, 3)};
 
@@ -133,12 +135,14 @@ public final class HudPlacementClientGameTest implements FabricClientGameTest {
         int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
         int wide = size.width() / scale;
         int tall = size.height() / scale;
-        List<HudArea> game = List.of(
+        List<HudArea> game = new ArrayList<>(List.of(
                 new HudArea(wide / 2 - 91, tall - 49, 182, 49),
-                new HudArea(wide / 2 - 8, tall / 2 - 8, 16, 16),
+                new HudArea(wide / 2 - 8, tall / 2 - 8, 16, 16)));
+        // So small a window has no room beside all of these at once, and text never gets smaller.
+        if (wide >= ROOM_FOR_ALL) game.addAll(List.of(
                 new HudArea(wide - 25, 1, 25, 24), new HudArea(wide - 25, 27, 25, 24),
                 new HudArea(wide / 2 - 91, 12, 182, 5),
-                new HudArea(wide - 60, tall / 2 - 64, 60, 90));
+                new HudArea(wide - 60, tall / 2 - 64, 60, 90)));
         List<HudShown> shown = context.computeOnClient(client -> HudFrame.onScreen());
         for (int i = 0; i < shown.size(); i++) {
             HudArea area = shown.get(i).area();
