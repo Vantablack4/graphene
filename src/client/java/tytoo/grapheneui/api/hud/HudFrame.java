@@ -19,8 +19,7 @@ import java.util.function.Supplier;
  *
  * <pre>{@code
  * HudFrame frame = HudFrame.of(gui);
- * if (!HudFrame.visible(client) || frame.panel(OWNER, HudSpot.LOOK, panel) == null) return;
- * frame.prompts(OWNER, List.of(HudPrompt.of(text, HudKey.USE)));
+ * if (HudFrame.visible(client)) frame.panel(OWNER, HudSpot.LOOK, 0, panel, List.of(HudPrompt.of(text, HudKey.USE)));
  * }</pre>
  */
 public final class HudFrame {
@@ -129,6 +128,13 @@ public final class HudFrame {
         return panel(owner, spot, 0, panel);
     }
 
+    /** A panel and its owner's moves, when the spot is the owner's. The panel keeps clear of the moves from the start. */
+    public Place panel(String owner, HudSpot spot, int priority, HudPanel panel, List<HudPrompt> prompts) {
+        if (!claim(owner, spot, priority)) return null;
+        prompts(owner, prompts);
+        return stand(owner, spot, panel);
+    }
+
     /**
      * Draws a panel where it belongs.
      *
@@ -137,7 +143,10 @@ public final class HudFrame {
      * @return where it stands, or null when it was not drawn because another HUD has the spot
      */
     public Place panel(String owner, HudSpot spot, int priority, HudPanel panel) {
-        if (!claim(owner, spot, priority)) return null;
+        return claim(owner, spot, priority) ? stand(owner, spot, panel) : null;
+    }
+
+    private Place stand(String owner, HudSpot spot, HudPanel panel) {
         Place place = null;
         for (int pixel = canvas.pixel(); pixel >= 1 && place == null; pixel--) {
             HudCanvas on = canvas.at(pixel);

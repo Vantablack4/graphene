@@ -58,6 +58,11 @@ public final class HudRows {
         return new WideBar(bar, 0);
     }
 
+    /** {@link #bar(HudBar)} with the room a mark needs above and under it. */
+    public static HudRow roomyBar(HudBar bar) {
+        return new WideBar(bar, bar.isMarked() ? MARK_ROOM : BAR_ROOM);
+    }
+
     /** A bar whose inside is as wide as the panel's rows, so its edge stands 4 px out at the right. */
     public static HudRow flushBar(HudBar bar) {
         return new FlushBar(bar);
@@ -252,7 +257,7 @@ public final class HudRows {
         }
 
         private HudRow under() {
-            return new WideBar(bar, bar.isMarked() ? MARK_ROOM : BAR_ROOM);
+            return roomyBar(bar);
         }
 
         @Override

@@ -19,6 +19,8 @@ public final class HudMarks {
     private static final int BAR_DROP = 64;
     private static final int BAR_GAP = 6;
     private static final int WAIT_DROP = 24;
+    private static final int WAIT_WIDTH = 40;
+    private static final int WAIT_HEIGHT = 4;
 
     /** A tool and the key it is on. */
     public record Slot(HudIcon icon, Component key, boolean inHand) {
@@ -61,10 +63,22 @@ public final class HudMarks {
         if (text != null) centred(canvas, text, top + bar.outerHeight() + BAR_GAP, color);
     }
 
-    /** The small bar close under the crosshair: how far a short wait has come. */
-    public static void wait(HudCanvas canvas, float fraction) {
-        HudBar bar = HudBar.smooth(fraction).size(40, 4).edge(HudColors.OUTLINE).fill(HudColors.TEXT).flat();
-        bar.draw(canvas, (canvas.width() - bar.outerWidth()) / 2.0D, canvas.height() / 2 + WAIT_DROP);
+    /** Where {@link #wait} stands: for {@link HudFrame#reserve}. */
+    public static HudArea waitArea(HudCanvas canvas, int below) {
+        int wide = WAIT_WIDTH + 2 * HudBar.EDGE;
+        return new HudArea((canvas.width() - wide) / 2, canvas.height() / 2 + Math.max(WAIT_DROP, below), wide,
+                WAIT_HEIGHT + 2 * HudBar.EDGE);
+    }
+
+    /**
+     * The small bar close under the crosshair: how far a short wait has come.
+     *
+     * @param below how far below the crosshair something else ends that it must stay clear of, or 0
+     */
+    public static void wait(HudCanvas canvas, float fraction, int below) {
+        HudArea area = waitArea(canvas, below);
+        HudBar.smooth(fraction).size(WAIT_WIDTH, WAIT_HEIGHT).edge(HudColors.OUTLINE).fill(HudColors.TEXT).flat()
+                .draw(canvas, area.x(), area.y());
     }
 
     /** One outlined line centred in the window; longer text wraps downwards. */
