@@ -36,6 +36,8 @@ public final class GrapheneBridgeEndpoint implements GrapheneBridge {
     private static final Logger LOGGER = LoggerFactory.getLogger(GrapheneBridgeEndpoint.class);
     private static final GrapheneDebugLogger DEBUG_LOGGER = GrapheneDebugLogger.of(GrapheneBridgeEndpoint.class);
 
+    /** Off switch for the verbatim event payload ({@code -Dgraphene.bridge.reencode=true}: parse and write it out again, as before). */
+    static final String REENCODE_PROPERTY = "graphene.bridge.reencode";
     private static final String CHANNEL_NAME = "channel";
     private static final String COALESCING_KEY_NAME = "coalescingKey";
     private static final String TIMEOUT_NAME = "timeout";
@@ -218,10 +220,13 @@ public final class GrapheneBridgeEndpoint implements GrapheneBridge {
     @Override
     public void emit(String channel, String payloadJson) {
         String validatedChannel = validateChannel(channel);
-        JsonElement payload = codec.parsePayloadJson(payloadJson);
+        String outboundJson = verbatimEvent(validatedChannel, payloadJson, null);
+        if (outboundJson == null) {
+            JsonElement payload = codec.parsePayloadJson(payloadJson);
+            outboundJson = codec.createOutboundPacketJson(GrapheneBridgeProtocol.KIND_EVENT, null, validatedChannel, payload);
+        }
         ensureOpen();
 
-        String outboundJson = codec.createOutboundPacketJson(GrapheneBridgeProtocol.KIND_EVENT, null, validatedChannel, payload);
         outboundQueue.queueOrDispatch(outboundJson, stampForNewMessage());
         DEBUG_LOGGER.debugIfEnabled(logger -> {
             int payloadSize = payloadJson == null ? 0 : payloadJson.length();
@@ -233,21 +238,33 @@ public final class GrapheneBridgeEndpoint implements GrapheneBridge {
     public void emitLatest(String channel, String coalescingKey, String payloadJson) {
         String validatedChannel = validateChannel(channel);
         String validatedCoalescingKey = validateCoalescingKey(coalescingKey);
-        JsonElement payload = codec.parsePayloadJson(payloadJson);
+        String outboundJson = verbatimEvent(validatedChannel, payloadJson, validatedCoalescingKey);
+        if (outboundJson == null) {
+            JsonElement payload = codec.parsePayloadJson(payloadJson);
+            outboundJson = codec.createOutboundPacketJson(
+                    GrapheneBridgeProtocol.KIND_EVENT,
+                    null,
+                    validatedChannel,
+                    payload,
+                    validatedCoalescingKey
+            );
+        }
         ensureOpen();
 
-        String outboundJson = codec.createOutboundPacketJson(
-                GrapheneBridgeProtocol.KIND_EVENT,
-                null,
-                validatedChannel,
-                payload,
-                validatedCoalescingKey
-        );
         outboundQueue.queueLatestOrDispatch(validatedChannel + '\u0000' + validatedCoalescingKey, outboundJson, stampForNewMessage());
         DEBUG_LOGGER.debugIfEnabled(logger -> {
             int payloadSize = payloadJson == null ? 0 : payloadJson.length();
             logger.debug("Queued latest bridge event channel={} key={} payloadSize={}", validatedChannel, validatedCoalescingKey, payloadSize);
         });
+    }
+
+    /** The event packet with the payload text as it is, or {@code null} to build it from a parsed tree. */
+    private String verbatimEvent(String channel, String payloadJson, String coalescingKey) {
+        if (Boolean.getBoolean(REENCODE_PROPERTY)) {
+            return null;
+        }
+
+        return codec.createOutboundEventJsonVerbatim(GrapheneBridgeProtocol.KIND_EVENT, channel, payloadJson, coalescingKey);
     }
 
     @Override
