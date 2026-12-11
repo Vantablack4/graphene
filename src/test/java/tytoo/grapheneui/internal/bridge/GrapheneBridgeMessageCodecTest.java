@@ -66,4 +66,38 @@ final class GrapheneBridgeMessageCodecTest {
         assertTrue(response.get("ok").getAsBoolean());
         assertEquals(12, response.getAsJsonObject("payload").get("sum").getAsInt());
     }
+
+    @Test
+    void verbatimEventPacketEqualsTheParsedOne() {
+        GrapheneBridgeMessageCodec codec = createCodec();
+        String payload = "{\"type\":\"snapshot\",\"view\":{\"name\":\"Şehir <Kışla>\",\"n\":1.5e3,\"list\":[1,null,true,\"a\\\"b\"],\"t\":\"\u2028\"}}";
+
+        String verbatim = codec.createOutboundEventJsonVerbatim(GrapheneBridgeProtocol.KIND_EVENT, "vb:admin:server-event", payload, null);
+        String parsed = codec.createOutboundPacketJson(
+                GrapheneBridgeProtocol.KIND_EVENT, null, "vb:admin:server-event", codec.parsePayloadJson(payload));
+
+        assertNotNull(verbatim);
+        assertEquals(JsonParser.parseString(parsed), JsonParser.parseString(verbatim));
+    }
+
+    @Test
+    void verbatimEventPacketCarriesTheCoalescingKey() {
+        GrapheneBridgeMessageCodec codec = createCodec();
+
+        String verbatim = codec.createOutboundEventJsonVerbatim(GrapheneBridgeProtocol.KIND_EVENT, "c", "[1,2]", "k");
+        String parsed = codec.createOutboundPacketJson(GrapheneBridgeProtocol.KIND_EVENT, null, "c", codec.parsePayloadJson("[1,2]"), "k");
+
+        assertEquals(JsonParser.parseString(parsed), JsonParser.parseString(verbatim));
+    }
+
+    @Test
+    void verbatimEventPacketRefusesWhatIsNotOneStrictJsonValue() {
+        GrapheneBridgeMessageCodec codec = createCodec();
+
+        for (String payload : new String[] {"{'a':1}", "{a:1}", "NaN", "1 2", "{\"a\":1", "", "  ", "[1,]"}) {
+            assertNull(codec.createOutboundEventJsonVerbatim(GrapheneBridgeProtocol.KIND_EVENT, "c", payload, null), payload);
+        }
+        assertNull(codec.createOutboundEventJsonVerbatim(GrapheneBridgeProtocol.KIND_EVENT, "c", null, null));
+        assertNotNull(codec.createOutboundEventJsonVerbatim(GrapheneBridgeProtocol.KIND_EVENT, "c", " \"text\" ", null));
+    }
 }

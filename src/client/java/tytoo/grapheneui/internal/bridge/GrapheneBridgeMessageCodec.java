@@ -1,8 +1,12 @@
 package tytoo.grapheneui.internal.bridge;
 
 import com.google.gson.*;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import tytoo.grapheneui.internal.logging.GrapheneDebugLogger;
 
+import java.io.IOException;
+import java.io.StringReader;
 import java.util.Objects;
 
 final class GrapheneBridgeMessageCodec {
@@ -78,6 +82,39 @@ final class GrapheneBridgeMessageCodec {
         }
         packet.add(FIELD_PAYLOAD, payload == null ? JsonNull.INSTANCE : payload);
         return gson.toJson(packet);
+    }
+
+    /**
+     * The packet for an event whose payload is already JSON text, with the payload placed in it as it is. Parsing a
+     * page's view into a tree and writing the tree out again cost the render thread 1-2 ms for each 10-20 KB view
+     * (reports/panel-performance-runtime.md); checking the text with a streaming reader allocates almost nothing.
+     * Returns {@code null} when the payload is not one strict JSON value, so the caller takes the parsing path, which
+     * also accepts Gson's lenient forms and writes them out as strict JSON.
+     */
+    String createOutboundEventJsonVerbatim(String kind, String channel, String payloadJson, String coalesce) {
+        if (payloadJson == null || !isStrictJsonValue(payloadJson)) {
+            return null;
+        }
+
+        StringBuilder packet = new StringBuilder(payloadJson.length() + channel.length() + 128);
+        packet.append("{\"").append(FIELD_BRIDGE).append("\":").append(gson.toJson(GrapheneBridgeProtocol.NAME))
+                .append(",\"version\":").append(gson.toJson(GrapheneBridgeProtocol.VERSION))
+                .append(",\"kind\":").append(gson.toJson(kind))
+                .append(",\"channel\":").append(gson.toJson(channel));
+        if (coalesce != null) {
+            packet.append(",\"coalesce\":").append(gson.toJson(coalesce));
+        }
+        return packet.append(",\"").append(FIELD_PAYLOAD).append("\":").append(payloadJson).append('}').toString();
+    }
+
+    static boolean isStrictJsonValue(String json) {
+        try (JsonReader reader = new JsonReader(new StringReader(json))) {
+            reader.setStrictness(Strictness.STRICT);
+            reader.skipValue();
+            return reader.peek() == JsonToken.END_DOCUMENT;
+        } catch (IOException | RuntimeException notStrict) {
+            return false;
+        }
     }
 
     String createStatePacketJson(JsonObject state, boolean force) {
