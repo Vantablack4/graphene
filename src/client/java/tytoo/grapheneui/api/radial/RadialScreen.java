@@ -29,7 +29,8 @@ import java.util.function.BiConsumer;
 /**
  * An angular radial menu drawn with the HUD set: up to eight tiles round a hub, chosen by the direction of the mouse, so
  * there is no small thing to hit. A click takes the lit tile; so does letting go of {@link #holdKey the key that opened
- * it}, a number key, or Enter. The screen only reports what was chosen: the caller decides what that means, and a server
+ * it}, a number key, or Enter. A {@link RadialMenu#quiet quiet} menu shows nothing as chosen until one of these points at
+ * it. The screen only reports what was chosen: the caller decides what that means, and a server
  * checks it. It neither closes nor changes by itself; call {@link #update} or {@link #onClose}. The same choice is not
  * reported twice within a second unless {@link #update} answers it first.
  */
@@ -61,6 +62,8 @@ public class RadialScreen extends Screen {
     private int focused;
     /** The slot the mouse points at right now, or -1. */
     private int pointed = -1;
+    /** Whether the keys chose the lit slot since the mouse last moved, which a quiet menu shows like pointing. */
+    private boolean steering;
     /** The choice reported last, and until when it is not reported again. */
     private String asked = "";
     private long askedUntil;
@@ -226,8 +229,8 @@ public class RadialScreen extends Screen {
         for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) {
             RadialEntry entry = entryAt(slot);
             if (entry == null) continue;
-            String name = entry.label().getString();
             RadialEntry.Picture picture = entry.picture();
+            String name = menu.quiet() && picture != null ? "" : entry.label().getString();
             String of = ring.outer() + "/" + (picture == null ? "" : picture.width() + "x" + picture.height()) + "/" + name;
             if (of.equals(wordsOf[slot])) continue;
             wordsOf[slot] = of;
@@ -261,9 +264,14 @@ public class RadialScreen extends Screen {
         words(canvas, dial, slot, entry);
     }
 
-    /** Whether a slot is drawn as chosen. While the opening key is held, only what letting go would take is. */
+    /**
+     * Whether a slot is drawn as chosen. While the opening key is held, only what letting go would take is, and a quiet
+     * menu never lights what nothing points at.
+     */
     private boolean lit(int slot) {
-        return slot == focused && !(holding && pointed < 0);
+        if (slot != focused) return false;
+        if (menu.quiet()) return pointed >= 0 || steering;
+        return !(holding && pointed < 0);
     }
 
     /** The icon or picture with its number, the state's square, and the name, all inside the tile. */
@@ -304,17 +312,35 @@ public class RadialScreen extends Screen {
         canvas.rects(shape.edge(), cx, cy, RIM_HUB);
         canvas.rects(shape.body(), cx, cy, GLASS_HUB);
         RadialEntry entry = entryAt(focused);
-        if (entry == null) return;
-        // The tile already names it, unless the name was too long for it.
-        boolean cut = words[focused].cut();
-        List<HubText.Part> parts = new ArrayList<>();
-        if (cut) parts.add(new HubText.Part(entry.label().getString(), HudColors.TEXT, 2));
-        parts.add(new HubText.Part(entry.detail().getString(), entry.enabled() ? HudColors.STATUS : HudColors.RED, cut ? 1 : 3));
-        parts.add(new HubText.Part(entry.hint().getString(), HudColors.GOLD, 2));
-        for (HubText.Line line : HubText.of(parts, canvas.font()::width)) {
-            canvas.text(Component.literal(line.text()), even(cx - line.width() * UNIT / 2.0D), cy + (line.y() - 1) * UNIT,
-                    line.color());
+        RadialMenu.Action centre = menu.centre();
+        boolean over = centre != null && overHub(cursorX(), cursorY(), dial);
+        if (centre != null && (over || entry == null || menu.quiet() && !lit(focused))) {
+            say(canvas, dial, List.of(new HubText.Part(centre.label().getString(), over ? HudColors.GOLD : HudColors.LABEL, 3)));
+            return;
         }
+        if (entry == null || menu.quiet() && !lit(focused)) return;
+        // The tile already names it, unless the name was too long for it or the menu is quiet.
+        boolean unnamed = menu.quiet() && entry.picture() != null || words[focused].cut();
+        List<HubText.Part> parts = new ArrayList<>();
+        if (unnamed) parts.add(new HubText.Part(entry.label().getString(), HudColors.TEXT, 2));
+        if (!entry.detail().getString().isEmpty()) {
+            parts.add(new HubText.Part(entry.detail().getString(), entry.enabled() ? HudColors.STATUS : HudColors.RED,
+                    unnamed ? 1 : 3));
+        }
+        if (!entry.hint().getString().isEmpty()) parts.add(new HubText.Part(entry.hint().getString(), HudColors.GOLD, 2));
+        say(canvas, dial, parts);
+    }
+
+    private static void say(HudCanvas canvas, Dial dial, List<HubText.Part> parts) {
+        for (HubText.Line line : HubText.of(parts, canvas.font()::width)) {
+            canvas.text(Component.literal(line.text()), even(dial.cx() - line.width() * UNIT / 2.0D),
+                    dial.cy() + (line.y() - 1) * UNIT, line.color());
+        }
+    }
+
+    /** Whether a point, in design pixels, is on the hub. */
+    private static boolean overHub(double x, double y, Dial dial) {
+        return RadialGeometry.inHub((x - dial.cx()) / UNIT, (y - dial.cy()) / UNIT, 0);
     }
 
     /** Over the ring, where the window has room for it. */
@@ -512,6 +538,7 @@ public class RadialScreen extends Screen {
 
     @Override
     public void mouseMoved(double x, double y) {
+        steering = false;
         point(x, y);
     }
 
@@ -530,6 +557,7 @@ public class RadialScreen extends Screen {
         double dx = (toDesign(event.x()) - dial.cx()) / UNIT;
         double dy = (toDesign(event.y()) - dial.cy()) / UNIT;
         if (pointed >= 0 && dial.ring().onWheel(dx, dy, CLICK_SPARE)) take(pointed);
+        else if (pointed < 0 && menu.centre() != null && RadialGeometry.inHub(dx, dy, 0)) act(menu.centre().id());
         return true;
     }
 
@@ -582,6 +610,7 @@ public class RadialScreen extends Screen {
         if (key >= InputConstants.KEY_1 && key < InputConstants.KEY_1 + RadialGeometry.SLOTS) {
             int slot = key - InputConstants.KEY_1;
             if (!repeat && entryAt(slot) != null) {
+                steering = true;
                 focus(slot);
                 take(slot);
             }
@@ -589,8 +618,8 @@ public class RadialScreen extends Screen {
         }
         switch (key) {
             case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER, InputConstants.KEY_SPACE -> {
-                // While a key is held with the cursor on no tile, none is shown as chosen.
-                if (!repeat && !(holding && pointed < 0)) take(focused);
+                // Only what is shown as chosen.
+                if (!repeat && lit(focused)) take(focused);
             }
             // Steering with keys replaces the hold-and-let-go gesture, so what they light is shown and Enter takes it.
             case InputConstants.KEY_RIGHT, InputConstants.KEY_DOWN, InputConstants.KEY_TAB -> {
@@ -612,6 +641,10 @@ public class RadialScreen extends Screen {
 
     /** The next filled slot round the wheel. */
     private void step(int direction) {
+        // In a quiet menu with nothing lit, the first key lights where it stands.
+        boolean light = menu.quiet() && !lit(focused) && entryAt(focused) != null;
+        steering = true;
+        if (light) return;
         for (int i = 1; i < RadialGeometry.SLOTS; i++) {
             int slot = Math.floorMod(focused + direction * i, RadialGeometry.SLOTS);
             if (entryAt(slot) != null) {
