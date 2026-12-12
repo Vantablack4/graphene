@@ -66,7 +66,8 @@ public class RadialScreen extends Screen {
     private long askedUntil;
     /** Keys that are down, so a key's own repeats take nothing. */
     private final Set<Integer> down = new HashSet<>();
-    private boolean windowActive;
+    /** Whether the opening key has not been let go yet; until then its presses are its own repeats. */
+    private boolean openerDown;
     private List<Button> buttons = List.of();
     /** The column the status line and the buttons stand in, where the mouse points at no tile. */
     private HudArea beside;
@@ -93,6 +94,7 @@ public class RadialScreen extends Screen {
     public RadialScreen holdKey(KeyMapping key) {
         holdKey = key;
         holding = key.isDown();
+        openerDown = holding;
         return this;
     }
 
@@ -123,14 +125,14 @@ public class RadialScreen extends Screen {
         if (holding) pointAtCursor();
         RadialEntry under = pointed < 0 ? null : entryAt(pointed);
         String lit = litEntry();
+        // Beside the ring the cursor takes by direction once a button is gone, so a hold there ends with any new content.
+        if (holding && aside(cursorX(), cursorY())) holding = false;
         menu = next;
         asked = "";
         buttons = List.of();
         light(lit.isEmpty() ? next.focus() : lit);
         if (holding) pointAtCursor();
-        if (sameChoice(under, pointed < 0 ? null : entryAt(pointed))) {
-            if (pointed >= 0) focused = pointed;
-        } else {
+        if (!sameChoice(under, pointed < 0 ? null : entryAt(pointed))) {
             pointed = -1;
             holding = false;
         }
@@ -179,13 +181,6 @@ public class RadialScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        // A key let go while the window had lost focus is never reported as released.
-        boolean active = minecraft.isWindowActive();
-        if (windowActive && !active) {
-            down.clear();
-            holding = false;
-        }
-        windowActive = active;
         HudCanvas canvas = HudCanvas.of(graphics);
         Dial dial = dial(canvas.width(), canvas.height());
         layWords(canvas, dial.ring());
@@ -262,12 +257,12 @@ public class RadialScreen extends Screen {
         words(canvas, dial, slot, entry);
     }
 
-    /** The icon with its number, the state's square, and the name, all inside the tile. */
     /** Whether a slot is drawn as chosen. While the opening key is held, only what letting go would take is. */
     private boolean lit(int slot) {
         return slot == focused && !(holding && pointed < 0);
     }
 
+    /** The icon with its number, the state's square, and the name, all inside the tile. */
     private void words(HudCanvas canvas, Dial dial, int slot, RadialEntry entry) {
         TileText text = words[slot];
         double x = dial.cx() + text.iconX() * UNIT;
@@ -440,8 +435,7 @@ public class RadialScreen extends Screen {
         double x = toDesign(guiX);
         double y = toDesign(guiY);
         Dial dial = dial(Minecraft.getInstance().getWindow());
-        boolean aside = buttonAt(x, y) != null || beside != null && contains(beside.grown(2 * UNIT), x, y);
-        int slot = aside ? -1 : RadialGeometry.pointedAt((x - dial.cx()) / UNIT, (y - dial.cy()) / UNIT);
+        int slot = aside(x, y) ? -1 : RadialGeometry.pointedAt((x - dial.cx()) / UNIT, (y - dial.cy()) / UNIT);
         pointed = entryAt(slot) == null ? -1 : slot;
         if (pointed >= 0) focus(pointed);
     }
@@ -450,6 +444,21 @@ public class RadialScreen extends Screen {
         Minecraft client = Minecraft.getInstance();
         Window window = client.getWindow();
         point(client.mouseHandler.getScaledXPos(window), client.mouseHandler.getScaledYPos(window));
+    }
+
+    /** Whether a point is on the column beside the ring, in design pixels. */
+    private boolean aside(double x, double y) {
+        return buttonAt(x, y) != null || beside != null && contains(beside.grown(2 * UNIT), x, y);
+    }
+
+    private static double cursorX() {
+        Minecraft client = Minecraft.getInstance();
+        return toDesign(client.mouseHandler.getScaledXPos(client.getWindow()));
+    }
+
+    private static double cursorY() {
+        Minecraft client = Minecraft.getInstance();
+        return toDesign(client.mouseHandler.getScaledYPos(client.getWindow()));
     }
 
     private void focus(int slot) {
@@ -515,8 +524,11 @@ public class RadialScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (holdKey != null && holdKey.matchesMouse(event)) openerDown = false;
         if (!holding || !holdKey.matchesMouse(event)) return false;
         holding = false;
+        // A window that loses focus lets go of every button: that is not the player's choice.
+        if (!minecraft.isWindowActive()) return true;
         point(event.x(), event.y());
         if (pointed >= 0) take(pointed);
         return true;
@@ -525,8 +537,11 @@ public class RadialScreen extends Screen {
     @Override
     public boolean keyReleased(KeyEvent event) {
         down.remove(event.key());
+        if (holdKey != null && holdKey.matches(event)) openerDown = false;
         if (!holding || !holdKey.matches(event)) return false;
         holding = false;
+        // As for a button: a release the window sends on losing focus takes nothing.
+        if (!minecraft.isWindowActive()) return true;
         // As for a held button: what is under the cursor now, also when no movement was reported for it.
         pointAtCursor();
         if (pointed >= 0) take(pointed);
@@ -545,8 +560,8 @@ public class RadialScreen extends Screen {
         int key = event.key();
         if (key == InputConstants.KEY_ESCAPE) return super.keyPressed(event);
         boolean repeat = !down.add(key);
-        // The held opening key repeats; it takes only when let go.
-        if (holding && holdKey.matches(event)) return true;
+        // The held opening key repeats; it takes only when let go, and never as a number or an action.
+        if (openerDown && holdKey.matches(event)) return true;
         for (RadialMenu.Action action : menu.actions()) {
             if (action.key() != 0 && action.key() == key) {
                 if (!repeat) act(action.id());
