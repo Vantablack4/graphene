@@ -8,10 +8,10 @@ import java.util.function.ToIntFunction;
  * Where an icon and a name go inside one tile. A tile is no rectangle, so every line has the width the tile has at its
  * own height; nothing is drawn outside it. All in font pixels from the menu's centre.
  *
- * @param iconX where the icon's 16 px square starts
+ * @param iconX where the icon's box starts; it is {@code iconWide} by {@code iconTall}, 16 square for an item
  * @param cut   whether the name did not fit and ends in an ellipsis
  */
-record TileText(int iconX, int iconY, List<Line> lines, boolean cut) {
+record TileText(int iconX, int iconY, int iconWide, int iconTall, List<Line> lines, boolean cut) {
     static final int ICON = 16;
     static final int LINE = 9;
     private static final int GAP = 1;
@@ -30,18 +30,38 @@ record TileText(int iconX, int iconY, List<Line> lines, boolean cut) {
      * @param width the width of a text
      */
     static TileText of(int[][] rows, int outer, RadialGeometry.Point centre, String name, ToIntFunction<String> width) {
+        return of(rows, outer, centre, name, width, ICON, ICON);
+    }
+
+    /**
+     * As large a picture of this shape as leaves the name whole, {@code wide} by {@code tall} at most; where even 16
+     * rows of it do not, the picture gets the room and the name is cut.
+     */
+    static TileText picture(int[][] rows, int outer, RadialGeometry.Point centre, String name, ToIntFunction<String> width,
+            int wide, int tall) {
+        TileText smallest = null;
+        for (int high = tall; high >= ICON; high -= 4) {
+            TileText text = of(rows, outer, centre, name, width, Math.max(ICON, wide * high / tall), high);
+            if (!text.cut()) return text;
+            if (!text.lines().isEmpty()) smallest = text;
+        }
+        return smallest != null ? smallest : of(rows, outer, centre, name, width);
+    }
+
+    private static TileText of(int[][] rows, int outer, RadialGeometry.Point centre, String name,
+            ToIntFunction<String> width, int iconWide, int iconTall) {
         // Whole words first, then words broken, and only then a cut name.
         for (Fit fit : Fit.values()) {
             for (int lines = 1; lines <= MOST_LINES; lines++) {
                 int count = fit == Fit.CUT ? MOST_LINES + 1 - lines : lines;
                 TileText best = null;
                 int bestAway = Integer.MAX_VALUE;
-                int tall = ICON + GAP + count * LINE;
+                int tall = iconTall + GAP + count * LINE;
                 for (int top = -outer; top + tall <= outer; top++) {
                     for (boolean iconFirst : new boolean[] {true, false}) {
                         int away = Math.abs(top + tall / 2 - centre.y()) + (iconFirst ? 0 : ICON_UNDER_COSTS);
                         if (away >= bestAway) continue;
-                        TileText placed = place(rows, outer, centre.x(), name, width, fit, count, top, iconFirst);
+                        TileText placed = place(rows, outer, centre.x(), name, width, fit, count, top, iconFirst, iconWide, iconTall);
                         if (placed == null) continue;
                         best = placed;
                         bestAway = away;
@@ -50,7 +70,8 @@ record TileText(int iconX, int iconY, List<Line> lines, boolean cut) {
                 if (best != null) return best;
             }
         }
-        return new TileText(centre.x() - ICON / 2, centre.y() - ICON / 2, List.of(), !name.isEmpty());
+        return new TileText(centre.x() - iconWide / 2, centre.y() - iconTall / 2, iconWide, iconTall, List.of(),
+                !name.isEmpty());
     }
 
     private enum Fit {
@@ -58,11 +79,11 @@ record TileText(int iconX, int iconY, List<Line> lines, boolean cut) {
     }
 
     private static TileText place(int[][] rows, int outer, int middle, String name, ToIntFunction<String> width, Fit fit,
-            int count, int top, boolean iconFirst) {
+            int count, int top, boolean iconFirst, int iconWide, int iconTall) {
         int iconY = iconFirst ? top : top + count * LINE + GAP;
-        int textY = iconFirst ? top + ICON + GAP : top;
-        int[] icon = room(rows, outer, iconY, ICON);
-        if (icon[1] - icon[0] < ICON) return null;
+        int textY = iconFirst ? top + iconTall + GAP : top;
+        int[] icon = room(rows, outer, iconY, iconTall);
+        if (icon[1] - icon[0] < iconWide) return null;
         List<Line> lines = new ArrayList<>(count);
         String rest = name;
         boolean cut = false;
@@ -87,7 +108,8 @@ record TileText(int iconX, int iconY, List<Line> lines, boolean cut) {
             lines.add(new Line(text, x, y, textWide));
         }
         if (!rest.isEmpty() && !cut) return null;
-        return new TileText(Math.clamp(middle - ICON / 2, icon[0], icon[1] - ICON), iconY, lines, cut);
+        return new TileText(Math.clamp(middle - iconWide / 2, icon[0], icon[1] - iconWide), iconY, iconWide, iconTall, lines,
+                cut);
     }
 
     /** The columns every one of these rows has. */

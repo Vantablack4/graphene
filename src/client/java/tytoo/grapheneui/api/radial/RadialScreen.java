@@ -227,10 +227,14 @@ public class RadialScreen extends Screen {
             RadialEntry entry = entryAt(slot);
             if (entry == null) continue;
             String name = entry.label().getString();
-            String of = ring.outer() + "/" + name;
+            RadialEntry.Picture picture = entry.picture();
+            String of = ring.outer() + "/" + (picture == null ? "" : picture.width() + "x" + picture.height()) + "/" + name;
             if (of.equals(wordsOf[slot])) continue;
             wordsOf[slot] = of;
-            words[slot] = TileText.of(ring.rows(slot), ring.outer(), ring.centre(slot), name, canvas.font()::width);
+            words[slot] = picture == null
+                    ? TileText.of(ring.rows(slot), ring.outer(), ring.centre(slot), name, canvas.font()::width)
+                    : TileText.picture(ring.rows(slot), ring.outer(), ring.centre(slot), name, canvas.font()::width,
+                            picture.width(), picture.height());
         }
     }
 
@@ -262,13 +266,20 @@ public class RadialScreen extends Screen {
         return slot == focused && !(holding && pointed < 0);
     }
 
-    /** The icon with its number, the state's square, and the name, all inside the tile. */
+    /** The icon or picture with its number, the state's square, and the name, all inside the tile. */
     private void words(HudCanvas canvas, Dial dial, int slot, RadialEntry entry) {
         TileText text = words[slot];
         double x = dial.cx() + text.iconX() * UNIT;
         double y = dial.cy() + text.iconY() * UNIT;
         Component number = Component.literal(Integer.toString(slot + 1));
-        if (entry.icon().isEmpty()) {
+        if (entry.picture() != null) {
+            double right = x + text.iconWide() * UNIT;
+            double bottom = y + text.iconTall() * UNIT;
+            int scale = Minecraft.getInstance().getWindow().getGuiScale();
+            entry.picture().painter().paint(canvas.gui(), canvas.window(x) / scale, canvas.window(y) / scale,
+                    canvas.window(right) / scale, canvas.window(bottom) / scale, lit(slot));
+            canvas.outlinedText(number, right - canvas.textWidth(number), bottom - 9 * UNIT, HudColors.LABEL);
+        } else if (entry.icon().isEmpty()) {
             canvas.text(number, even(x + 8 * UNIT - canvas.textWidth(number) / 2.0D), y + 3 * UNIT, HudColors.LABEL);
         } else {
             canvas.item(entry.icon(), x, y);
