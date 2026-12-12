@@ -127,6 +127,9 @@ class RadialGeometryTest {
                             assertTrue(RadialGeometry.inHub(-half, y, 1), line.text());
                         }
                     }
+                    if (!lines.isEmpty()) {
+                        assertEquals(0, lines.getFirst().y() + lines.getLast().y() + HubText.LINE, "the block is centred");
+                    }
                     if (!hint.isEmpty()) assertTrue(lines.stream().anyMatch(line -> line.color() == 3), "the hint is shown");
                 }
             }

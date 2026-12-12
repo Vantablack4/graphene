@@ -6,7 +6,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.Objects;
 
 /**
- * One choice on the wheel. Its icon and name stand in its tile; the detail and the hint (what a click does) show in the
+ * One choice on the wheel. Its icon and name stand in its tile; the detail and the hint (what to do with it) show in the
  * hub while the entry is lit.
  */
 public record RadialEntry(String id, Component label, ItemStack icon, Component detail, Component hint, Mark mark,
