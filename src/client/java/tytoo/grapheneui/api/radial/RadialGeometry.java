@@ -1,13 +1,14 @@
 package tytoo.grapheneui.api.radial;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * The shape of the radial menu, in font pixels from its centre: a regular octagon ring cut into eight tiles round a small
  * hub, slot 0 at the top and on clockwise. The ring is as wide as the window has room for. Drawing and pointing both go
- * by this, so the tile under the cursor is the one that lights.
+ * by this, so the tile under the cursor is the one that lights. Shapes are cached, so use it on the render thread only.
  */
 public final class RadialGeometry {
     public static final int SLOTS = 8;
@@ -45,7 +46,7 @@ public final class RadialGeometry {
     public record Point(int x, int y) {
     }
 
-    /** Rows of one font pixel as x, y, length triples: the dark edge, the inside, and the inside's lit and shaded rims. */
+    /** Rectangles as x, y, wide, tall: the dark edge, the inside, and the inside's lit and shaded rims. */
     record Shape(int[] edge, int[] body, int[] light, int[] shade) {
     }
 
@@ -67,6 +68,23 @@ public final class RadialGeometry {
     /** The slot the cursor points at, or -1 while it is in the hole. Past the ring still points. */
     public static int pointedAt(double dx, double dy) {
         return inOctagon(dx, dy, INNER) ? -1 : slotAt(dx, dy);
+    }
+
+    /** Whether a point is on the ring or its hole, {@code spare} font pixels of slack allowed around it. */
+    boolean onWheel(double dx, double dy, int spare) {
+        return inOctagon(dx, dy, outer + spare);
+    }
+
+    /** Whether a point is inside the hub, {@code inset} font pixels in from its rim. */
+    static boolean inHub(double dx, double dy, int inset) {
+        return inOctagon(dx, dy, HUB - inset);
+    }
+
+    /** How far to each side of the middle the hub has room between these two heights. */
+    static int hubHalfWidth(int top, int bottom, int inset) {
+        int far = Math.max(Math.abs(top), Math.abs(bottom));
+        int half = HUB - inset;
+        return Math.max(0, Math.min(half, half + corner(half) - far));
     }
 
     /** The middle of a slot's tile. */
@@ -183,24 +201,45 @@ public final class RadialGeometry {
                 && mask.has(column, row - 1) && mask.has(column, row + 1));
     }
 
-    /** Pixels added row by row, left to right, joined into runs. */
+    /** Pixels added row by row, left to right, joined into rows and the rows into rectangles. */
     private static final class Runs {
-        private int[] values = new int[96];
-        private int size;
+        private final List<int[]> rectangles = new ArrayList<>();
+        /** The rectangle last ended at each start and width, to grow where the next row is the same. */
+        private final Map<Long, int[]> open = new HashMap<>();
+        private int column;
+        private int row;
+        private int length;
 
-        void add(int column, int row) {
-            if (size > 0 && values[size - 2] == row && values[size - 3] + values[size - 1] == column) {
-                values[size - 1]++;
+        void add(int nextColumn, int nextRow) {
+            if (length > 0 && nextRow == row && nextColumn == column + length) {
+                length++;
                 return;
             }
-            if (size + 3 > values.length) values = Arrays.copyOf(values, values.length * 2);
-            values[size++] = column;
-            values[size++] = row;
-            values[size++] = 1;
+            end();
+            column = nextColumn;
+            row = nextRow;
+            length = 1;
+        }
+
+        private void end() {
+            if (length == 0) return;
+            long key = (long) column << 32 | length;
+            int[] above = open.get(key);
+            if (above != null && above[1] + above[3] == row) {
+                above[3]++;
+            } else {
+                int[] rectangle = {column, row, length, 1};
+                rectangles.add(rectangle);
+                open.put(key, rectangle);
+            }
+            length = 0;
         }
 
         int[] toArray() {
-            return Arrays.copyOf(values, size);
+            end();
+            int[] values = new int[rectangles.size() * 4];
+            for (int i = 0; i < rectangles.size(); i++) System.arraycopy(rectangles.get(i), 0, values, i * 4, 4);
+            return values;
         }
     }
 }

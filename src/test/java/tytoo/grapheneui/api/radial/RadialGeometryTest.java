@@ -2,6 +2,8 @@ package tytoo.grapheneui.api.radial;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -57,7 +59,7 @@ class RadialGeometryTest {
             for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) {
                 assertEquals(pixels[slot % 2 == 0 ? 0 : 1], pixels[slot]);
                 RadialGeometry.Shape shape = ring.tile(slot);
-                assertEquals(pixels[slot], length(shape.edge()) + length(shape.body()));
+                assertEquals(pixels[slot], area(shape.edge()) + area(shape.body()));
             }
         }
     }
@@ -108,9 +110,32 @@ class RadialGeometryTest {
         }
     }
 
-    private static int length(int[] runs) {
+    /** The hub's lines stay inside its rim however long the words are. */
+    @Test
+    void hubLinesNeverLeaveTheHub() {
+        String[] words = {"", "2:14", "Sen\nMinstrel", "★ Uzunbiroyuncuadı_16\nBirDahaUzunAdlıOyuncu\n+3 kişi",
+            "Kale Kapısında Uzun Bir Bekleyiş"};
+        for (String name : words) {
+            for (String detail : words) {
+                for (String hint : words) {
+                    List<HubText.Line> lines = HubText.of(List.of(new HubText.Part(name, 1, 2), new HubText.Part(detail, 2, 1),
+                            new HubText.Part(hint, 3, 2)), value -> 6 * value.length());
+                    for (HubText.Line line : lines) {
+                        double half = line.width() / 2.0D;
+                        for (int y : new int[] {line.y(), line.y() + 9}) {
+                            assertTrue(RadialGeometry.inHub(half, y, 1), line.text());
+                            assertTrue(RadialGeometry.inHub(-half, y, 1), line.text());
+                        }
+                    }
+                    if (!hint.isEmpty()) assertTrue(lines.stream().anyMatch(line -> line.color() == 3), "the hint is shown");
+                }
+            }
+        }
+    }
+
+    private static int area(int[] rects) {
         int total = 0;
-        for (int i = 2; i < runs.length; i += 3) total += runs[i];
+        for (int i = 0; i + 3 < rects.length; i += 4) total += rects[i + 2] * rects[i + 3];
         return total;
     }
 }

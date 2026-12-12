@@ -77,7 +77,7 @@ record TileText(int iconX, int iconY, List<Line> lines, boolean cut) {
             rest = rest.substring(end).stripLeading();
             if (last && !rest.isEmpty()) {
                 if (fit != Fit.CUT) return null;
-                while (!text.isEmpty() && width.applyAsInt(text + ELLIPSIS) > wide) text = text.substring(0, text.length() - 1);
+                while (!text.isEmpty() && width.applyAsInt(text + ELLIPSIS) > wide) text = withoutLast(text);
                 if (text.isEmpty()) return null;
                 text = text.stripTrailing() + ELLIPSIS;
                 cut = true;
@@ -103,8 +103,12 @@ record TileText(int iconX, int iconY, List<Line> lines, boolean cut) {
         return end > first ? new int[] {first, end} : new int[] {0, 0};
     }
 
+    static String withoutLast(String text) {
+        return text.substring(0, text.offsetByCodePoints(text.length(), -1));
+    }
+
     /** How many characters of {@code text} go on a line this wide; 0 when not even a word or a letter does. */
-    private static int fits(String text, int wide, ToIntFunction<String> width, boolean mayBreak) {
+    static int fits(String text, int wide, ToIntFunction<String> width, boolean mayBreak) {
         if (width.applyAsInt(text) <= wide) return text.length();
         int space = 0;
         for (int i = text.indexOf(' '); i >= 0; i = text.indexOf(' ', i + 1)) {
