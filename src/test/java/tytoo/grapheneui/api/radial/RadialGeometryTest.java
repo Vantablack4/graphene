@@ -91,6 +91,26 @@ class RadialGeometryTest {
         }
     }
 
+    /** A picture shrinks to what its tile holds, and it and the name stay inside. */
+    @Test
+    void picturesNeverLeaveTheirTile() {
+        for (int size : RINGS) {
+            RadialGeometry ring = RadialGeometry.of(size);
+            for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) {
+                TileText text = TileText.picture(ring.rows(slot), size, ring.centre(slot), "El salla",
+                        value -> 6 * value.length(), 32, 48);
+                String where = "slot " + slot + " at " + size + ": " + text.iconWide() + "x" + text.iconTall();
+                assertInside(ring, slot, text.iconX(), text.iconY(), text.iconWide(), text.iconTall(), where);
+                assertTrue(!text.cut(), where);
+                assertTrue(text.iconTall() >= 24, where);
+                for (TileText.Line line : text.lines()) {
+                    assertInside(ring, slot, line.x(), line.y(), line.width(), TileText.LINE, where);
+                    assertTrue(line.y() >= text.iconY() + text.iconTall() || line.y() + TileText.LINE <= text.iconY(), where);
+                }
+            }
+        }
+    }
+
     @Test
     void anOrdinaryNameIsWholeInEveryTileOfTheLargeRing() {
         RadialGeometry ring = RadialGeometry.of(RadialGeometry.LARGEST);
