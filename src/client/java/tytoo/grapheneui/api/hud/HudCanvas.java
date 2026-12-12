@@ -11,6 +11,7 @@ import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.PlayerSkin;
 
@@ -147,6 +148,32 @@ public final class HudCanvas {
         gui.pose().pushMatrix();
         gui.pose().scale(1.0F / guiScale, 1.0F / guiScale);
         gui.fill(window(x), window(y), window(x + wide), window(y + tall), color);
+        gui.pose().popMatrix();
+    }
+
+    /**
+     * Rows one font pixel tall, as x, y, length triples in font pixels from ({@code x}, {@code y}): a shape that is no
+     * rectangle, drawn under one transform.
+     */
+    public void runs(int[] runs, double x, double y, int argb) {
+        int color = HudColors.faded(argb, alpha);
+        if (color >>> 24 == 0) return;
+        gui.pose().pushMatrix();
+        gui.pose().scale(1.0F / guiScale, 1.0F / guiScale);
+        for (int i = 0; i + 2 < runs.length; i += 3) {
+            double left = x + runs[i] * UNIT;
+            double top = y + runs[i + 1] * UNIT;
+            gui.fill(window(left), window(top), window(left + runs[i + 2] * UNIT), window(top + UNIT), color);
+        }
+        gui.pose().popMatrix();
+    }
+
+    /** An item's icon, 16 font pixels square. */
+    public void item(ItemStack stack, double x, double y) {
+        gui.pose().pushMatrix();
+        gui.pose().translate(window(x) / (float) guiScale, window(y) / (float) guiScale);
+        gui.pose().scale(pixel / (float) guiScale, pixel / (float) guiScale);
+        gui.fakeItem(stack, 0, 0);
         gui.pose().popMatrix();
     }
 

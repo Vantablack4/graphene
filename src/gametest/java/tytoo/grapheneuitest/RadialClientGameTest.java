@@ -1,0 +1,205 @@
+package tytoo.grapheneuitest;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import tytoo.grapheneui.api.radial.RadialEntry;
+import tytoo.grapheneui.api.radial.RadialGeometry;
+import tytoo.grapheneui.api.radial.RadialMenu;
+import tytoo.grapheneui.api.radial.RadialScreen;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/** The radial menu over a world, driven with the real mouse and keys, and pictured at the sizes that matter. */
+public final class RadialClientGameTest implements FabricClientGameTest {
+    private static final String[] NAMES = {"Greensleeves", "Yeşil Kollar", "Bakır Han", "Gece Nöbeti", "Kervan Yolu",
+        "Demirci Ocağı", "Hasat Zamanı", "Kale Kapısında Uzun Bir Bekleyiş", "Sisli Liman", "Son Kadeh", "Şafak"};
+    private static final Item[] DISCS = {Items.MUSIC_DISC_CAT, Items.MUSIC_DISC_BLOCKS, Items.MUSIC_DISC_CHIRP,
+        Items.MUSIC_DISC_FAR, Items.MUSIC_DISC_MALL, Items.MUSIC_DISC_MELLOHI, Items.MUSIC_DISC_STAL, Items.MUSIC_DISC_STRAD};
+    /** Window width, height and GUI scale; the last is smaller than the scale asks for. */
+    private static final int[][] SIZES = {{1280, 720, 2}, {854, 480, 2}, {1920, 1080, 3}, {1024, 768, 3}};
+
+    private final List<String> entries = new ArrayList<>();
+    private final List<String> actions = new ArrayList<>();
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        Path output = FabricLoader.getInstance().getGameDir().resolve("../../test-evidence/screenshots").normalize().toAbsolutePath();
+        int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
+        try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create()) {
+            Files.createDirectories(output);
+            world.getClientLevel().waitForChunksRender();
+            for (int[] size : SIZES) {
+                resize(context, size);
+                String name = size[1] + "-gui" + size[2];
+                open(context, menu(), false);
+                point(context, 2);
+                context.waitTicks(2);
+                context.takeScreenshot(TestScreenshotOptions.of("radial-" + name).disableCounterPrefix().withDestinationDir(output));
+                clickTakesTheTileUnderTheCursor(context, name);
+                holdingTheKeyAndLettingGoTakes(context, name);
+            }
+            resize(context, SIZES[0]);
+            tapLeavesItOpen(context);
+            keysAndPages(context, output);
+            context.setScreen(() -> null);
+        } catch (IOException failure) {
+            throw new AssertionError("Could not save the screenshots", failure);
+        } finally {
+            context.runOnClient(client -> {
+                client.options.guiScale().set(originalScale);
+                client.resizeGui();
+            });
+        }
+        System.out.println("GRAPHENE_RADIAL_PASS");
+    }
+
+    private void clickTakesTheTileUnderTheCursor(ClientGameTestContext context, String at) {
+        for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) {
+            open(context, menu(), false);
+            point(context, slot);
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            context.waitTick();
+            expect(entries, List.of("song" + slot), at + ", click on slot " + slot);
+        }
+        open(context, menu(), false);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+        expect(entries, List.of(), at + ", click in the hub");
+    }
+
+    private void holdingTheKeyAndLettingGoTakes(ClientGameTestContext context, String at) {
+        open(context, menu(), true);
+        point(context, 5);
+        expect(entries, List.of(), at + ", held and pointing");
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitTick();
+        expect(entries, List.of("song5"), at + ", let go on slot 5");
+        open(context, menu(), true);
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitTick();
+        expect(entries, List.of(), at + ", let go in the hub");
+    }
+
+    private void tapLeavesItOpen(ClientGameTestContext context) {
+        open(context, menu(), false);
+        context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitTick();
+        point(context, 3);
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitTick();
+        // The button was not down when the menu opened, so letting it go takes nothing and the menu stays.
+        expect(entries, List.of(), "a release of a button that was not held at opening");
+        context.waitFor(client -> client.screen instanceof RadialScreen);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitTick();
+        expect(entries, List.of("song3"), "a press afterwards");
+    }
+
+    private void keysAndPages(ClientGameTestContext context, Path output) {
+        open(context, menu(), false);
+        context.getInput().pressKey(InputConstants.KEY_3);
+        context.waitTick();
+        expect(entries, List.of("song2"), "number key");
+        context.getInput().pressKey(InputConstants.KEY_4);
+        context.waitTick();
+        expect(entries, List.of("song2"), "a second choice before the answer");
+        context.runOnClient(client -> ((RadialScreen) client.screen).update(menu()));
+        context.getInput().pressKey(InputConstants.KEY_Q);
+        context.waitTick();
+        expect(actions, List.of("leave"), "action key");
+
+        open(context, menu(), false);
+        context.getInput().scroll(-1.0D);
+        context.waitTicks(2);
+        check(context.computeOnClient(client -> ((RadialScreen) client.screen).page()) == 1, "scrolling turns the page");
+        context.takeScreenshot(TestScreenshotOptions.of("radial-page-2").disableCounterPrefix().withDestinationDir(output));
+        context.getInput().pressKey(InputConstants.KEY_1);
+        context.waitTick();
+        expect(entries, List.of("song8"), "first slot of the second page");
+
+        open(context, menu(), false);
+        context.getInput().pressKey(InputConstants.KEY_RIGHT);
+        context.getInput().pressKey(InputConstants.KEY_RETURN);
+        context.waitTick();
+        expect(entries, List.of("song1"), "arrow and Enter");
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitFor(client -> client.screen == null);
+    }
+
+    private static RadialMenu menu() {
+        RadialMenu.Builder menu = RadialMenu.builder(Component.literal("Müzik"));
+        for (int i = 0; i < NAMES.length; i++) {
+            RadialEntry entry = RadialEntry.of("song" + i, Component.literal(NAMES[i]))
+                    .withIcon(new ItemStack(DISCS[i % DISCS.length]))
+                    .withDetail(Component.literal("2:14"))
+                    .withHint(Component.literal("Tıkla: seç"));
+            if (i == 0) entry = entry.withMark(RadialEntry.Mark.CHOSEN);
+            if (i == 2) {
+                entry = entry.withMark(RadialEntry.Mark.LIVE).withDetail(Component.literal("2 kişi çalıyor"))
+                        .withHint(Component.literal("Tıkla: katıl"));
+            }
+            menu.entry(entry);
+        }
+        return menu.action("leave", Component.literal("Ayrıl"), InputConstants.KEY_Q)
+                .action("slower", Component.literal("Yavaşlat"), InputConstants.KEY_Z)
+                .action("faster", Component.literal("Hızlandır"), InputConstants.KEY_X)
+                .status(Component.literal("Çalmaya katıldın."), false)
+                .build();
+    }
+
+    private void open(ClientGameTestContext context, RadialMenu menu, boolean held) {
+        context.setScreen(() -> null);
+        context.waitTick();
+        if (held) {
+            context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            context.waitTick();
+        }
+        entries.clear();
+        actions.clear();
+        context.runOnClient(client -> {
+            RadialScreen screen = new RadialScreen(menu, entries::add, actions::add);
+            if (held) screen.holdKey(client.options.keyUse);
+            client.setScreen(screen);
+        });
+        context.waitForScreen(RadialScreen.class);
+        context.waitTicks(2);
+    }
+
+    /** Puts the cursor in the middle of a slot's tile. */
+    private static void point(ClientGameTestContext context, int slot) {
+        RadialGeometry.Point at = context.computeOnClient(client -> ((RadialScreen) client.screen).tileCentre(slot));
+        context.getInput().setCursorPos(at.x(), at.y());
+        context.waitTick();
+    }
+
+    private static void resize(ClientGameTestContext context, int[] size) {
+        context.runOnClient(client -> {
+            client.options.guiScale().set(size[2]);
+            client.getWindow().setWindowed(size[0], size[1]);
+            client.resizeGui();
+        });
+        context.waitFor(client -> client.getWindow().getScreenWidth() == size[0]
+                && client.getWindow().getScreenHeight() == size[1], 200);
+    }
+
+    private static void expect(List<String> got, List<String> wanted, String what) {
+        check(got.equals(wanted), what + ": expected " + wanted + " but got " + got);
+    }
+
+    private static void check(boolean passed, String what) {
+        System.out.println("GRAPHENE_RADIAL " + (passed ? "ok " : "FAIL ") + what);
+        if (!passed) throw new AssertionError(what);
+    }
+}
