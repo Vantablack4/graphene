@@ -1,0 +1,116 @@
+package tytoo.grapheneui.api.radial;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class RadialGeometryTest {
+    private static final int[] RINGS = {RadialGeometry.SMALLEST, 105, RadialGeometry.LARGEST};
+
+    @Test
+    void theEightSlotsRunClockwiseFromTheTop() {
+        for (int size : RINGS) {
+            RadialGeometry ring = RadialGeometry.of(size);
+            for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) {
+                RadialGeometry.Point centre = ring.centre(slot);
+                assertEquals(slot, RadialGeometry.slotAt(centre.x(), centre.y()));
+                assertEquals(slot, RadialGeometry.pointedAt(centre.x(), centre.y()));
+                assertTrue(ring.inTile(slot, centre.x(), centre.y()));
+            }
+        }
+    }
+
+    @Test
+    void theHolePointsAtNothingAndBeyondTheRingStillPoints() {
+        assertEquals(-1, RadialGeometry.pointedAt(0, 0));
+        assertEquals(-1, RadialGeometry.pointedAt(0, -RadialGeometry.INNER));
+        assertEquals(0, RadialGeometry.pointedAt(0, -RadialGeometry.INNER - 1));
+        assertEquals(2, RadialGeometry.pointedAt(400, 0));
+        assertEquals(5, RadialGeometry.pointedAt(-300, 300));
+    }
+
+    @Test
+    void theRingKeepsBetweenItsLeastAndMost() {
+        assertEquals(RadialGeometry.SMALLEST, RadialGeometry.of(10).outer());
+        assertEquals(RadialGeometry.LARGEST, RadialGeometry.of(900).outer());
+    }
+
+    @Test
+    void everyDrawnPixelPointsAtItsOwnTileAndNoPixelBelongsToTwo() {
+        for (int size : RINGS) {
+            RadialGeometry ring = RadialGeometry.of(size);
+            int[] pixels = new int[RadialGeometry.SLOTS];
+            for (int row = -size; row < size; row++) {
+                for (int column = -size; column < size; column++) {
+                    int owners = 0;
+                    for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) {
+                        if (!ring.inTile(slot, column, row)) continue;
+                        owners++;
+                        pixels[slot]++;
+                        assertEquals(slot, RadialGeometry.pointedAt(column + 0.5D, row + 0.5D));
+                    }
+                    assertTrue(owners <= 1);
+                }
+            }
+            // Mirrored tiles are alike, and the drawn runs cover the tile exactly once.
+            for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) {
+                assertEquals(pixels[slot % 2 == 0 ? 0 : 1], pixels[slot]);
+                RadialGeometry.Shape shape = ring.tile(slot);
+                assertEquals(pixels[slot], length(shape.edge()) + length(shape.body()));
+            }
+        }
+    }
+
+    /** Whatever the name, the icon and every line stay inside their tile. */
+    @Test
+    void wordsNeverLeaveTheirTile() {
+        String[] names = {"Gece", "Greensleeves", "Yeşil Kollar", "Kale Kapısında Uzun Bir Bekleyiş",
+            "Birarayagelinceboşluksuzyazılmışupuzunbirad", "x ".repeat(60)};
+        for (int size : RINGS) {
+            RadialGeometry ring = RadialGeometry.of(size);
+            for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) {
+                for (String name : names) {
+                    TileText text = TileText.of(ring.rows(slot), size, ring.centre(slot), name, value -> 6 * value.length());
+                    String where = name + " in slot " + slot + " at " + size;
+                    assertInside(ring, slot, text.iconX(), text.iconY(), TileText.ICON, TileText.ICON, where);
+                    assertTrue(!text.lines().isEmpty(), where);
+                    for (TileText.Line line : text.lines()) {
+                        assertEquals(6 * line.text().length(), line.width());
+                        assertInside(ring, slot, line.x(), line.y(), line.width(), TileText.LINE, where);
+                        boolean underIcon = line.y() + TileText.LINE > text.iconY() && line.y() < text.iconY() + TileText.ICON;
+                        assertTrue(!underIcon, where);
+                    }
+                    String shown = String.join("", text.lines().stream().map(TileText.Line::text).toList()).replace(" ", "");
+                    if (!text.cut()) assertEquals(name.replace(" ", ""), shown, where);
+                    else assertTrue(shown.endsWith("…"), where);
+                }
+            }
+        }
+    }
+
+    @Test
+    void anOrdinaryNameIsWholeInEveryTileOfTheLargeRing() {
+        RadialGeometry ring = RadialGeometry.of(RadialGeometry.LARGEST);
+        for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) {
+            TileText text = TileText.of(ring.rows(slot), ring.outer(), ring.centre(slot), "Greensleeves",
+                    value -> 6 * value.length());
+            assertEquals(1, text.lines().size(), "slot " + slot);
+            assertTrue(!text.cut());
+        }
+    }
+
+    private static void assertInside(RadialGeometry ring, int slot, int x, int y, int wide, int tall, String where) {
+        for (int row = y; row < y + tall; row++) {
+            for (int column = x; column < x + wide; column++) {
+                assertTrue(ring.inTile(slot, column, row), where);
+            }
+        }
+    }
+
+    private static int length(int[] runs) {
+        int total = 0;
+        for (int i = 2; i < runs.length; i += 3) total += runs[i];
+        return total;
+    }
+}
