@@ -11,9 +11,13 @@ import java.util.Set;
 /**
  * What a radial menu shows. Entries beyond eight go on further pages. {@code focus} is the entry lit before the mouse
  * moves (empty for the first), and {@code status} a line under the wheel, such as an answer from the server.
+ *
+ * <p>A {@code quiet} menu lights and names nothing until the mouse or the keys point at it: a picture tile carries no
+ * name, and the hub says it. {@code centre}, when not null, is what a click on the hub takes; it is reported as an action
+ * and its label stands in the hub while no tile is lit.
  */
 public record RadialMenu(Component title, List<RadialEntry> entries, List<Action> actions, Component status,
-        boolean statusBad, String focus) {
+        boolean statusBad, String focus, boolean quiet, Action centre) {
     /** A button under the wheel. {@code key} is a GLFW key code that does the same, or 0 for none. */
     public record Action(String id, Component label, int key) {
         public Action {
@@ -34,6 +38,11 @@ public record RadialMenu(Component title, List<RadialEntry> entries, List<Action
         }
     }
 
+    public RadialMenu(Component title, List<RadialEntry> entries, List<Action> actions, Component status,
+            boolean statusBad, String focus) {
+        this(title, entries, actions, status, statusBad, focus, false, null);
+    }
+
     public static Builder builder(Component title) {
         return new Builder(title);
     }
@@ -45,6 +54,8 @@ public record RadialMenu(Component title, List<RadialEntry> entries, List<Action
         private Component status = Component.empty();
         private boolean statusBad;
         private String focus = "";
+        private boolean quiet;
+        private Action centre;
 
         private Builder(Component title) {
             this.title = title;
@@ -71,8 +82,18 @@ public record RadialMenu(Component title, List<RadialEntry> entries, List<Action
             return this;
         }
 
+        public Builder quiet() {
+            quiet = true;
+            return this;
+        }
+
+        public Builder centre(String id, Component label) {
+            centre = new Action(id, label, 0);
+            return this;
+        }
+
         public RadialMenu build() {
-            return new RadialMenu(title, entries, actions, status, statusBad, focus);
+            return new RadialMenu(title, entries, actions, status, statusBad, focus, quiet, centre);
         }
     }
 }
