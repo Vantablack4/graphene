@@ -46,7 +46,8 @@ public class RadialScreen extends Screen {
     private static final int SHADE = 0x22000000;
     private static final int GLASS = HudColors.faded(HudColors.OUTLINE, 0.6D);
     private static final int GLASS_LIT = HudColors.faded(HudColors.SLOT_LIGHT, 0.8D);
-    private static final int GLASS_HUB = HudColors.faded(HudColors.OUTLINE, 0.8D);
+    // Nearly solid: the game's crosshair lies right under the hub's words.
+    private static final int GLASS_HUB = HudColors.faded(HudColors.OUTLINE, 0.94D);
     private static final int RIM = HudColors.faded(HudColors.GOLD, 0.4D);
     private static final int RIM_HUB = HudColors.faded(HudColors.GOLD, 0.8D);
 
@@ -65,6 +66,7 @@ public class RadialScreen extends Screen {
     private long askedUntil;
     /** Keys that are down, so a key's own repeats take nothing. */
     private final Set<Integer> down = new HashSet<>();
+    private boolean windowActive;
     private List<Button> buttons = List.of();
     /** The column the status line and the buttons stand in, where the mouse points at no tile. */
     private HudArea beside;
@@ -112,22 +114,31 @@ public class RadialScreen extends Screen {
         return Math.max(1, Math.ceilDiv(menu.entries().size(), RadialGeometry.SLOTS));
     }
 
-    /** New content, keeping the lit entry. If the tile under the cursor changed, a held key takes nothing anymore. */
+    /**
+     * New content, keeping the lit entry. If what the tile under the cursor stands for changed (its id, detail or hint),
+     * a held key takes nothing anymore.
+     */
     public void update(RadialMenu next) {
+        // While a key is held, what letting go would take is what lies under the cursor, whether or not it has moved.
+        if (holding) pointAtCursor();
         RadialEntry under = pointed < 0 ? null : entryAt(pointed);
         String lit = litEntry();
         menu = next;
         asked = "";
         buttons = List.of();
         light(lit.isEmpty() ? next.focus() : lit);
-        if (pointed < 0) return;
-        RadialEntry now = entryAt(pointed);
-        if (under == null || now == null || !under.id().equals(now.id()) || !under.hint().equals(now.hint())) {
+        if (holding) pointAtCursor();
+        if (sameChoice(under, pointed < 0 ? null : entryAt(pointed))) {
+            if (pointed >= 0) focused = pointed;
+        } else {
             pointed = -1;
             holding = false;
-        } else {
-            focused = pointed;
         }
+    }
+
+    private static boolean sameChoice(RadialEntry one, RadialEntry other) {
+        if (one == null || other == null) return one == other;
+        return one.id().equals(other.id()) && one.detail().equals(other.detail()) && one.hint().equals(other.hint());
     }
 
     @Override
@@ -168,6 +179,13 @@ public class RadialScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        // A key let go while the window had lost focus is never reported as released.
+        boolean active = minecraft.isWindowActive();
+        if (windowActive && !active) {
+            down.clear();
+            holding = false;
+        }
+        windowActive = active;
         HudCanvas canvas = HudCanvas.of(graphics);
         Dial dial = dial(canvas.width(), canvas.height());
         layWords(canvas, dial.ring());
@@ -232,8 +250,7 @@ public class RadialScreen extends Screen {
             dim.rects(shape.body(), cx, cy, GLASS);
             return;
         }
-        // While the opening key is held, gold marks only what letting go would take.
-        boolean lit = slot == focused && !(holding && pointed < 0);
+        boolean lit = lit(slot);
         canvas.rects(shape.edge(), cx, cy, lit ? HudColors.GOLD : RIM);
         canvas.rects(shape.body(), cx, cy, lit ? GLASS_LIT : GLASS);
         if (lit) {
@@ -246,6 +263,11 @@ public class RadialScreen extends Screen {
     }
 
     /** The icon with its number, the state's square, and the name, all inside the tile. */
+    /** Whether a slot is drawn as chosen. While the opening key is held, only what letting go would take is. */
+    private boolean lit(int slot) {
+        return slot == focused && !(holding && pointed < 0);
+    }
+
     private void words(HudCanvas canvas, Dial dial, int slot, RadialEntry entry) {
         TileText text = words[slot];
         double x = dial.cx() + text.iconX() * UNIT;
@@ -263,7 +285,7 @@ public class RadialScreen extends Screen {
             canvas.fill(x, y + UNIT, 3 * UNIT, 3 * UNIT,
                     entry.mark() == RadialEntry.Mark.LIVE ? HudColors.GREEN : HudColors.GOLD);
         }
-        int color = !entry.enabled() ? HudColors.LABEL : slot == focused ? HudColors.GOLD : HudColors.TEXT;
+        int color = !entry.enabled() ? HudColors.LABEL : lit(slot) ? HudColors.GOLD : HudColors.TEXT;
         for (TileText.Line line : text.lines()) {
             canvas.text(Component.literal(line.text()), dial.cx() + line.x() * UNIT, dial.cy() + (line.y() - 1) * UNIT, color);
         }
@@ -308,11 +330,16 @@ public class RadialScreen extends Screen {
             keys.add(key);
             widest = Math.max(widest, buttonWide(canvas, key, action.label()));
         }
+        boolean paged = pages() > 1;
+        Component number = Component.literal((page + 1) + "/" + pages());
+        if (paged) {
+            widest = Math.max(widest, buttonWide(canvas, null, Component.literal("\u2039"))
+                    + buttonWide(canvas, null, Component.literal("\u203a")) + canvas.textWidth(number) + 8 * UNIT);
+        }
         // In a window too narrow for them beside the ring, the buttons come in over its edge.
-        left = Math.min(left, even(canvas.width() - widest - 2 * UNIT));
+        left = Math.max(2 * UNIT, Math.min(left, even(canvas.width() - widest - 2 * UNIT)));
         int room = (int) (canvas.width() - left) - 2 * UNIT;
         List<FormattedCharSequence> status = menu.status().getString().isEmpty() ? List.of() : canvas.wrap(menu.status(), room);
-        boolean paged = pages() > 1;
         int statusTall = status.isEmpty() ? 0 : status.size() * STATUS_LINE + 4;
         int tall = statusTall + keys.size() * (BUTTON_TALL + 2) + (paged ? BUTTON_TALL : 0);
         double top = even(dial.cy() - tall * UNIT / 2.0D);
@@ -334,7 +361,6 @@ public class RadialScreen extends Screen {
         }
         if (paged) {
             Button back = button(canvas, null, Component.literal("‹"), "", -1, left, y, mouseX, mouseY);
-            Component number = Component.literal((page + 1) + "/" + pages());
             double x = back.area().right() + 4 * UNIT;
             canvas.outlinedText(number, x, y + 4 * UNIT, HudColors.LABEL);
             x += canvas.textWidth(number) + 4 * UNIT;
@@ -420,6 +446,12 @@ public class RadialScreen extends Screen {
         if (pointed >= 0) focus(pointed);
     }
 
+    private void pointAtCursor() {
+        Minecraft client = Minecraft.getInstance();
+        Window window = client.getWindow();
+        point(client.mouseHandler.getScaledXPos(window), client.mouseHandler.getScaledYPos(window));
+    }
+
     private void focus(int slot) {
         if (focused == slot) return;
         focused = slot;
@@ -431,6 +463,8 @@ public class RadialScreen extends Screen {
         page = Math.floorMod(page + step, pages());
         focused = 0;
         pointed = -1;
+        // Light what the resting cursor is on in the new page: letting a held key go would take it.
+        pointAtCursor();
         triggerImmediateNarration(false);
     }
 
@@ -438,6 +472,8 @@ public class RadialScreen extends Screen {
     private void take(int slot) {
         RadialEntry entry = entryAt(slot);
         if (entry == null || !entry.enabled() || !ask("entry " + entry.id())) return;
+        // One hold takes one entry: a click or a number while holding leaves nothing for letting go.
+        holding = false;
         onEntry.accept(this, entry.id());
     }
 
@@ -492,8 +528,7 @@ public class RadialScreen extends Screen {
         if (!holding || !holdKey.matches(event)) return false;
         holding = false;
         // As for a held button: what is under the cursor now, also when no movement was reported for it.
-        Window window = Minecraft.getInstance().getWindow();
-        point(Minecraft.getInstance().mouseHandler.getScaledXPos(window), Minecraft.getInstance().mouseHandler.getScaledYPos(window));
+        pointAtCursor();
         if (pointed >= 0) take(pointed);
         return true;
     }
@@ -528,10 +563,18 @@ public class RadialScreen extends Screen {
         }
         switch (key) {
             case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER, InputConstants.KEY_SPACE -> {
-                if (!repeat) take(focused);
+                // While a key is held with the cursor on no tile, none is shown as chosen.
+                if (!repeat && !(holding && pointed < 0)) take(focused);
             }
-            case InputConstants.KEY_RIGHT, InputConstants.KEY_DOWN, InputConstants.KEY_TAB -> step(1);
-            case InputConstants.KEY_LEFT, InputConstants.KEY_UP -> step(-1);
+            // Steering with keys replaces the hold-and-let-go gesture, so what they light is shown and Enter takes it.
+            case InputConstants.KEY_RIGHT, InputConstants.KEY_DOWN, InputConstants.KEY_TAB -> {
+                holding = false;
+                step(1);
+            }
+            case InputConstants.KEY_LEFT, InputConstants.KEY_UP -> {
+                holding = false;
+                step(-1);
+            }
             case InputConstants.KEY_PAGEDOWN -> turnPage(1);
             case InputConstants.KEY_PAGEUP -> turnPage(-1);
             default -> {

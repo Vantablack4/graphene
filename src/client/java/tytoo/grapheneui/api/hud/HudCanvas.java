@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -14,6 +15,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.PlayerSkin;
+import org.joml.Matrix3x2f;
+import tytoo.grapheneui.internal.mixin.GuiGraphicsExtractorStateAccessor;
+import tytoo.grapheneui.internal.surface.RectsRenderState;
 
 import java.util.List;
 
@@ -157,15 +161,35 @@ public final class HudCanvas {
      */
     public void rects(int[] rects, double x, double y, int argb) {
         int color = HudColors.faded(argb, alpha);
-        if (color >>> 24 == 0) return;
+        if (color >>> 24 == 0 || rects.length < 4) return;
+        int[] corners = new int[rects.length / 4 * 4];
+        int left = Integer.MAX_VALUE;
+        int top = Integer.MAX_VALUE;
+        int right = Integer.MIN_VALUE;
+        int bottom = Integer.MIN_VALUE;
+        for (int i = 0; i < corners.length; i += 4) {
+            double fromX = x + rects[i] * UNIT;
+            double fromY = y + rects[i + 1] * UNIT;
+            corners[i] = window(fromX);
+            corners[i + 1] = window(fromY);
+            corners[i + 2] = window(fromX + rects[i + 2] * UNIT);
+            corners[i + 3] = window(fromY + rects[i + 3] * UNIT);
+            left = Math.min(left, corners[i]);
+            top = Math.min(top, corners[i + 1]);
+            right = Math.max(right, corners[i + 2]);
+            bottom = Math.max(bottom, corners[i + 3]);
+        }
         gui.pose().pushMatrix();
         gui.pose().scale(1.0F / guiScale, 1.0F / guiScale);
-        for (int i = 0; i + 3 < rects.length; i += 4) {
-            double left = x + rects[i] * UNIT;
-            double top = y + rects[i + 1] * UNIT;
-            gui.fill(window(left), window(top), window(left + rects[i + 2] * UNIT), window(top + rects[i + 3] * UNIT), color);
-        }
+        Matrix3x2f pose = new Matrix3x2f(gui.pose());
         gui.pose().popMatrix();
+        GuiGraphicsExtractorStateAccessor state = (GuiGraphicsExtractorStateAccessor) gui;
+        ScreenRectangle scissor = state.graphene$scissorStack().peek();
+        ScreenRectangle bounds = new ScreenRectangle(left, top, right - left, bottom - top).transformMaxBounds(pose);
+        if (scissor != null) bounds = scissor.intersection(bounds);
+        // Wholly outside the scissor: nothing to draw.
+        if (bounds == null) return;
+        state.graphene$guiRenderState().addGuiElement(new RectsRenderState(pose, corners, color, scissor, bounds));
     }
 
     /** An item's icon, 16 font pixels square. The game draws items opaque, also on a {@link #faded} canvas. */

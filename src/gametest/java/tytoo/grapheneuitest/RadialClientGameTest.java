@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -54,6 +55,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
             tapLeavesItOpen(context);
             missesAndButtons(context);
             aHeldKeyAndAChangedTile(context);
+            oneHoldAndRepeats(context);
             keysAndPages(context, output);
             context.setScreen(() -> null);
         } catch (IOException failure) {
@@ -148,6 +150,50 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.waitTick();
         expect(entries, List.of(), "the tile under a held cursor changed");
+    }
+
+    private void oneHoldAndRepeats(ClientGameTestContext context) {
+        open(context, menu(), true);
+        context.getInput().pressKey(InputConstants.KEY_3);
+        context.waitTick();
+        point(context, 3);
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitTick();
+        expect(entries, List.of("song2"), "one hold takes one entry");
+
+        open(context, menu(), false);
+        context.getInput().pressKey(InputConstants.KEY_3);
+        context.waitTick();
+        context.getInput().pressKey(InputConstants.KEY_4);
+        context.waitTick();
+        expect(entries, List.of("song2", "song3"), "a different choice before the answer");
+
+        // A key kept down repeats for longer than the same choice stays locked.
+        open(context, menu(), false);
+        press(context, InputConstants.KEY_3);
+        context.waitTicks(30);
+        press(context, InputConstants.KEY_3);
+        expect(entries, List.of("song2"), "a held key's repeat");
+        context.runOnClient(client -> client.screen.keyReleased(new KeyEvent(InputConstants.KEY_3, 0, 0)));
+
+        open(context, menu(), true);
+        point(context, 2);
+        context.runOnClient(client -> {
+            RadialScreen screen = (RadialScreen) client.screen;
+            RadialMenu.Builder changed = RadialMenu.builder(screen.menu().title());
+            for (RadialEntry entry : screen.menu().entries()) {
+                changed.entry(entry.withDetail(Component.literal("Ba\u015fka bir grup")));
+            }
+            screen.update(changed.build());
+        });
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitTick();
+        expect(entries, List.of(), "what the tile stands for changed under a held cursor");
+    }
+
+    private static void press(ClientGameTestContext context, int key) {
+        context.runOnClient(client -> client.screen.keyPressed(new KeyEvent(key, 0, 0)));
+        context.waitTick();
     }
 
     private void keysAndPages(ClientGameTestContext context, Path output) {

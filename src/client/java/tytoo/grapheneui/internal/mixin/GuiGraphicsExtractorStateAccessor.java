@@ -10,4 +10,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface GuiGraphicsExtractorStateAccessor {
     @Accessor("guiRenderState")
     GuiRenderState graphene$guiRenderState();
+
+    @Accessor("scissorStack")
+    GuiGraphicsExtractor.ScissorStack graphene$scissorStack();
 }

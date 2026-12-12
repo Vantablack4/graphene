@@ -26,15 +26,18 @@ final class HubText {
 
     /** The parts one under the other, centred on the hub. Their {@code most} add up to {@link #MOST_LINES} or less. */
     static List<Line> of(List<Part> parts, ToIntFunction<String> width) {
-        for (int count = 1; count < MOST_LINES; count++) {
-            List<Line> lines = flow(parts, count, width, false);
-            if (lines != null) return lines;
+        // Whole before cut, and in both the fewest lines that hold it, so the block is centred.
+        for (boolean cut : new boolean[] {false, true}) {
+            for (int count = 1; count <= MOST_LINES; count++) {
+                List<Line> lines = flow(parts, count, width, cut, false);
+                if (lines != null) return lines;
+            }
         }
-        return flow(parts, MOST_LINES, width, true);
+        return flow(parts, MOST_LINES, width, true, true);
     }
 
-    /** Lays the parts into {@code count} lines; null when that is too few or too many, unless {@code last}. */
-    private static List<Line> flow(List<Part> parts, int count, ToIntFunction<String> width, boolean last) {
+    /** Lays the parts into {@code count} lines; null when that is not how many they take, unless {@code last}. */
+    private static List<Line> flow(List<Part> parts, int count, ToIntFunction<String> width, boolean cut, boolean last) {
         int top = -count * LINE / 2;
         List<Line> lines = new ArrayList<>(count);
         for (Part part : parts) {
@@ -52,7 +55,7 @@ final class HubText {
                     rest = rest.substring(end).stripLeading();
                     used++;
                     if (used == part.most() && (!rest.isEmpty() || p < paragraphs.length - 1)) {
-                        if (!last) return null;
+                        if (!cut) return null;
                         while (!text.isEmpty() && width.applyAsInt(text + ELLIPSIS) > wide) text = TileText.withoutLast(text);
                         text = text.stripTrailing() + ELLIPSIS;
                     }
