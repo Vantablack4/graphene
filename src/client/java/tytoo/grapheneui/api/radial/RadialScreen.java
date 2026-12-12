@@ -18,35 +18,40 @@ import net.minecraft.util.Util;
 import tytoo.grapheneui.api.hud.HudArea;
 import tytoo.grapheneui.api.hud.HudCanvas;
 import tytoo.grapheneui.api.hud.HudColors;
+import tytoo.grapheneui.api.hud.HudKey;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.Set;
+import java.util.function.BiConsumer;
 
 /**
  * An angular radial menu drawn with the HUD set: up to eight tiles round a hub, chosen by the direction of the mouse, so
  * there is no small thing to hit. A click takes the lit tile; so does letting go of {@link #holdKey the key that opened
  * it}, a number key, or Enter. The screen only reports what was chosen: the caller decides what that means, and a server
- * checks it. It neither closes nor changes by itself; call {@link #update} or {@link #onClose}.
+ * checks it. It neither closes nor changes by itself; call {@link #update} or {@link #onClose}. The same choice is not
+ * reported twice within a second unless {@link #update} answers it first.
  */
 public class RadialScreen extends Screen {
     private static final int UNIT = HudCanvas.UNIT;
     private static final long ANSWER_WAIT_MILLIS = 1000L;
-    private static final int HUB_LINE = 10;
-    private static final int HUB_WIDE = 62;
-    private static final int BUTTON_TALL = 14;
+    private static final int STATUS_LINE = 10;
+    private static final int BUTTON_TALL = 18;
+    /** A click this far past the ring still counts; further out it takes nothing. */
+    private static final int CLICK_SPARE = 4;
     /** Font pixels kept beside the ring for the status line and the buttons. */
     private static final int SIDE = 86;
     /** The wheel is dark glass with a thin gold rim: the game shows through, and the words still read. */
     private static final int SHADE = 0x22000000;
-    private static final int GLASS = 0x99150E12;
-    private static final int GLASS_LIT = 0xCC45343D;
-    private static final int GLASS_HUB = 0xCC150E12;
+    private static final int GLASS = HudColors.faded(HudColors.OUTLINE, 0.6D);
+    private static final int GLASS_LIT = HudColors.faded(HudColors.SLOT_LIGHT, 0.8D);
+    private static final int GLASS_HUB = HudColors.faded(HudColors.OUTLINE, 0.8D);
     private static final int RIM = HudColors.faded(HudColors.GOLD, 0.4D);
     private static final int RIM_HUB = HudColors.faded(HudColors.GOLD, 0.8D);
 
-    private final Consumer<String> onEntry;
-    private final Consumer<String> onAction;
+    private final BiConsumer<RadialScreen, String> onEntry;
+    private final BiConsumer<RadialScreen, String> onAction;
     private RadialMenu menu;
     private KeyMapping holdKey;
     private boolean holding;
@@ -55,16 +60,23 @@ public class RadialScreen extends Screen {
     private int focused;
     /** The slot the mouse points at right now, or -1. */
     private int pointed = -1;
-    private long waitingUntil;
+    /** The choice reported last, and until when it is not reported again. */
+    private String asked = "";
+    private long askedUntil;
+    /** Keys that are down, so a key's own repeats take nothing. */
+    private final Set<Integer> down = new HashSet<>();
     private List<Button> buttons = List.of();
+    /** The column the status line and the buttons stand in, where the mouse points at no tile. */
+    private HudArea beside;
     /** The words of the eight tiles, laid out once for a page and a size. */
     private final TileText[] words = new TileText[RadialGeometry.SLOTS];
-    private String wordsOf = "";
+    private final String[] wordsOf = new String[RadialGeometry.SLOTS];
 
     private record Button(String action, int pageStep, HudArea area) {
     }
 
-    public RadialScreen(RadialMenu menu, Consumer<String> onEntry, Consumer<String> onAction) {
+    /** {@code onEntry} and {@code onAction} get this screen and the id of what was chosen. */
+    public RadialScreen(RadialMenu menu, BiConsumer<RadialScreen, String> onEntry, BiConsumer<RadialScreen, String> onAction) {
         super(menu.title());
         this.menu = menu;
         this.onEntry = onEntry;
@@ -100,18 +112,29 @@ public class RadialScreen extends Screen {
         return Math.max(1, Math.ceilDiv(menu.entries().size(), RadialGeometry.SLOTS));
     }
 
-    /** New content, keeping the lit entry. A tile that changed under the cursor must be pointed at again. */
+    /** New content, keeping the lit entry. If the tile under the cursor changed, a held key takes nothing anymore. */
     public void update(RadialMenu next) {
         RadialEntry under = pointed < 0 ? null : entryAt(pointed);
         String lit = litEntry();
         menu = next;
-        wordsOf = "";
-        waitingUntil = 0L;
+        asked = "";
+        buttons = List.of();
         light(lit.isEmpty() ? next.focus() : lit);
         if (pointed < 0) return;
         RadialEntry now = entryAt(pointed);
-        if (under == null || now == null || !under.id().equals(now.id()) || !under.hint().equals(now.hint())) pointed = -1;
-        else focused = pointed;
+        if (under == null || now == null || !under.id().equals(now.id()) || !under.hint().equals(now.hint())) {
+            pointed = -1;
+            holding = false;
+        } else {
+            focused = pointed;
+        }
+    }
+
+    @Override
+    protected void init() {
+        // A new window size moves the buttons; the next frame says where they are.
+        buttons = List.of();
+        beside = null;
     }
 
     private void light(String id) {
@@ -185,14 +208,16 @@ public class RadialScreen extends Screen {
         return Math.floor(designPixels / UNIT) * UNIT;
     }
 
+    /** Lays a tile's words out again only when its name or the ring's size changed. */
     private void layWords(HudCanvas canvas, RadialGeometry ring) {
-        String of = page + "/" + ring.outer();
-        if (of.equals(wordsOf)) return;
-        wordsOf = of;
         for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) {
             RadialEntry entry = entryAt(slot);
-            words[slot] = entry == null ? null : TileText.of(ring.rows(slot), ring.outer(), ring.centre(slot),
-                    entry.label().getString(), canvas.font()::width);
+            if (entry == null) continue;
+            String name = entry.label().getString();
+            String of = ring.outer() + "/" + name;
+            if (of.equals(wordsOf[slot])) continue;
+            wordsOf[slot] = of;
+            words[slot] = TileText.of(ring.rows(slot), ring.outer(), ring.centre(slot), name, canvas.font()::width);
         }
     }
 
@@ -203,18 +228,19 @@ public class RadialScreen extends Screen {
         RadialEntry entry = entryAt(slot);
         if (entry == null) {
             HudCanvas dim = canvas.faded(0.5D);
-            dim.runs(shape.edge(), cx, cy, RIM);
-            dim.runs(shape.body(), cx, cy, GLASS);
+            dim.rects(shape.edge(), cx, cy, RIM);
+            dim.rects(shape.body(), cx, cy, GLASS);
             return;
         }
-        boolean lit = slot == focused;
-        canvas.runs(shape.edge(), cx, cy, lit ? HudColors.GOLD : RIM);
-        canvas.runs(shape.body(), cx, cy, lit ? GLASS_LIT : GLASS);
+        // While the opening key is held, gold marks only what letting go would take.
+        boolean lit = slot == focused && !(holding && pointed < 0);
+        canvas.rects(shape.edge(), cx, cy, lit ? HudColors.GOLD : RIM);
+        canvas.rects(shape.body(), cx, cy, lit ? GLASS_LIT : GLASS);
         if (lit) {
             // A second, softer gold line inside the edge.
             HudCanvas rim = canvas.faded(0.6D);
-            rim.runs(shape.light(), cx, cy, HudColors.GOLD);
-            rim.runs(shape.shade(), cx, cy, HudColors.GOLD);
+            rim.rects(shape.light(), cx, cy, HudColors.GOLD);
+            rim.rects(shape.shade(), cx, cy, HudColors.GOLD);
         }
         words(canvas, dial, slot, entry);
     }
@@ -247,33 +273,19 @@ public class RadialScreen extends Screen {
         RadialGeometry.Shape shape = RadialGeometry.hub();
         double cx = dial.cx();
         double cy = dial.cy();
-        canvas.runs(shape.edge(), cx, cy, RIM_HUB);
-        canvas.runs(shape.body(), cx, cy, GLASS_HUB);
+        canvas.rects(shape.edge(), cx, cy, RIM_HUB);
+        canvas.rects(shape.body(), cx, cy, GLASS_HUB);
         RadialEntry entry = entryAt(focused);
         if (entry == null) return;
-        List<FormattedCharSequence> lines = new ArrayList<>();
-        List<Integer> colors = new ArrayList<>();
         // The tile already names it, unless the name was too long for it.
-        if (words[focused].cut()) add(canvas, lines, colors, entry.label(), 2, HudColors.TEXT);
-        add(canvas, lines, colors, entry.detail(), words[focused].cut() ? 1 : 3,
-                entry.enabled() ? HudColors.STATUS : HudColors.RED);
-        add(canvas, lines, colors, entry.hint(), 2, HudColors.GOLD);
-        int count = Math.min(5, lines.size());
-        double y = even(cy - count * HUB_LINE * UNIT / 2.0D);
-        for (int i = 0; i < count; i++) {
-            FormattedCharSequence line = lines.get(i);
-            canvas.text(line, even(cx - canvas.textWidth(line) / 2.0D), y, colors.get(i));
-            y += HUB_LINE * UNIT;
-        }
-    }
-
-    private static void add(HudCanvas canvas, List<FormattedCharSequence> lines, List<Integer> colors, Component text,
-            int most, int color) {
-        if (text.getString().isEmpty()) return;
-        List<FormattedCharSequence> wrapped = canvas.wrap(text, HUB_WIDE * UNIT);
-        for (int i = 0; i < Math.min(most, wrapped.size()); i++) {
-            lines.add(wrapped.get(i));
-            colors.add(color);
+        boolean cut = words[focused].cut();
+        List<HubText.Part> parts = new ArrayList<>();
+        if (cut) parts.add(new HubText.Part(entry.label().getString(), HudColors.TEXT, 2));
+        parts.add(new HubText.Part(entry.detail().getString(), entry.enabled() ? HudColors.STATUS : HudColors.RED, cut ? 1 : 3));
+        parts.add(new HubText.Part(entry.hint().getString(), HudColors.GOLD, 2));
+        for (HubText.Line line : HubText.of(parts, canvas.font()::width)) {
+            canvas.text(Component.literal(line.text()), even(cx - line.width() * UNIT / 2.0D), cy + (line.y() - 1) * UNIT,
+                    line.color());
         }
     }
 
@@ -288,47 +300,80 @@ public class RadialScreen extends Screen {
     /** Beside the ring: the status line, the actions one under the other, and the pager. */
     private void side(HudCanvas canvas, Dial dial) {
         double left = dial.cx() + (dial.ring().outer() + 6) * UNIT;
-        int room = (int) (canvas.width() - left) - 4 * UNIT;
+        List<HudKey> keys = new ArrayList<>();
+        int widest = 0;
+        for (RadialMenu.Action action : menu.actions()) {
+            HudKey key = action.key() == 0 ? null
+                    : HudKey.label(InputConstants.Type.KEYSYM.getOrCreate(action.key()).getDisplayName());
+            keys.add(key);
+            widest = Math.max(widest, buttonWide(canvas, key, action.label()));
+        }
+        // In a window too narrow for them beside the ring, the buttons come in over its edge.
+        left = Math.min(left, even(canvas.width() - widest - 2 * UNIT));
+        int room = (int) (canvas.width() - left) - 2 * UNIT;
         List<FormattedCharSequence> status = menu.status().getString().isEmpty() ? List.of() : canvas.wrap(menu.status(), room);
         boolean paged = pages() > 1;
-        int statusTall = status.isEmpty() ? 0 : status.size() * HUB_LINE + 4;
-        int tall = statusTall + menu.actions().size() * (BUTTON_TALL + 2) + (paged ? BUTTON_TALL : 0);
-        double y = even(dial.cy() - tall * UNIT / 2.0D);
+        int statusTall = status.isEmpty() ? 0 : status.size() * STATUS_LINE + 4;
+        int tall = statusTall + keys.size() * (BUTTON_TALL + 2) + (paged ? BUTTON_TALL : 0);
+        double top = even(dial.cy() - tall * UNIT / 2.0D);
+        double y = top;
+        double right = left;
         for (FormattedCharSequence line : status) {
             canvas.outlinedText(line, left, y, menu.statusBad() ? HudColors.RED : HudColors.GREEN);
-            y += HUB_LINE * UNIT;
+            right = Math.max(right, left + canvas.textWidth(line));
+            y += STATUS_LINE * UNIT;
         }
         if (!status.isEmpty()) y += 4 * UNIT;
         double mouseX = toDesign(minecraft.mouseHandler.getScaledXPos(minecraft.getWindow()));
         double mouseY = toDesign(minecraft.mouseHandler.getScaledYPos(minecraft.getWindow()));
         List<Button> drawn = new ArrayList<>();
-        for (RadialMenu.Action action : menu.actions()) {
-            Component label = action.key() == 0 ? action.label() : Component.empty()
-                    .append(InputConstants.Type.KEYSYM.getOrCreate(action.key()).getDisplayName())
-                    .append(" · ").append(action.label());
-            drawn.add(button(canvas, label, action.id(), 0, left, y, mouseX, mouseY));
+        for (int i = 0; i < keys.size(); i++) {
+            RadialMenu.Action action = menu.actions().get(i);
+            drawn.add(button(canvas, keys.get(i), action.label(), action.id(), 0, left, y, mouseX, mouseY));
             y += (BUTTON_TALL + 2) * UNIT;
         }
         if (paged) {
-            Button back = button(canvas, Component.literal("‹"), "", -1, left, y, mouseX, mouseY);
+            Button back = button(canvas, null, Component.literal("‹"), "", -1, left, y, mouseX, mouseY);
             Component number = Component.literal((page + 1) + "/" + pages());
             double x = back.area().right() + 4 * UNIT;
-            canvas.outlinedText(number, x, y + 2 * UNIT, HudColors.LABEL);
+            canvas.outlinedText(number, x, y + 4 * UNIT, HudColors.LABEL);
             x += canvas.textWidth(number) + 4 * UNIT;
             drawn.add(back);
-            drawn.add(button(canvas, Component.literal("›"), "", 1, x, y, mouseX, mouseY));
+            drawn.add(button(canvas, null, Component.literal("›"), "", 1, x, y, mouseX, mouseY));
         }
+        for (Button button : drawn) right = Math.max(right, button.area().right());
         buttons = drawn;
+        beside = tall == 0 ? null : new HudArea((int) left, (int) top, (int) (right - left), tall * UNIT);
     }
 
-    /** Draws one button and says where it is. */
-    private static Button button(HudCanvas canvas, Component label, String action, int pageStep, double x, double y,
+    private static int buttonWide(HudCanvas canvas, HudKey key, Component label) {
+        return canvas.textWidth(label) + (key == null ? 10 * UNIT : key.width(canvas) + 11 * UNIT);
+    }
+
+    /** Draws one button, with the key that does the same as a key cap, and says where it is. */
+    private static Button button(HudCanvas canvas, HudKey key, Component label, String action, int pageStep, double x, double y,
             double mouseX, double mouseY) {
-        HudArea area = new HudArea((int) x, (int) y, canvas.textWidth(label) + 10 * UNIT, BUTTON_TALL * UNIT);
+        HudArea area = new HudArea((int) x, (int) y, buttonWide(canvas, key, label), BUTTON_TALL * UNIT);
         boolean over = contains(area, mouseX, mouseY);
         plate(canvas, area, over);
-        canvas.text(label, area.x() + 5 * UNIT, area.y() + 2 * UNIT, over ? HudColors.GOLD : HudColors.TEXT);
+        double textX = area.x() + 5 * UNIT;
+        if (key != null) {
+            key.draw(canvas, area.x() + 2 * UNIT, area.y() + 2 * UNIT);
+            textX = area.x() + 2 * UNIT + key.width(canvas) + 4 * UNIT;
+        }
+        canvas.text(label, textX, area.y() + 4 * UNIT, over ? HudColors.GOLD : HudColors.TEXT);
         return new Button(action, pageStep, area);
+    }
+
+    /** The middle of an action's button in window pixels, or null before it has been drawn. */
+    public RadialGeometry.Point actionCentre(String id) {
+        int pixel = pixel(Minecraft.getInstance().getWindow());
+        for (Button button : buttons) {
+            if (button.pageStep() != 0 || !button.action().equals(id)) continue;
+            HudArea area = button.area();
+            return new RadialGeometry.Point((area.x() + area.width() / 2) * pixel / UNIT, (area.y() + area.height() / 2) * pixel / UNIT);
+        }
+        return null;
     }
 
     /** A plate with its corners cut off. */
@@ -369,7 +414,8 @@ public class RadialScreen extends Screen {
         double x = toDesign(guiX);
         double y = toDesign(guiY);
         Dial dial = dial(Minecraft.getInstance().getWindow());
-        int slot = buttonAt(x, y) != null ? -1 : RadialGeometry.pointedAt((x - dial.cx()) / UNIT, (y - dial.cy()) / UNIT);
+        boolean aside = buttonAt(x, y) != null || beside != null && contains(beside.grown(2 * UNIT), x, y);
+        int slot = aside ? -1 : RadialGeometry.pointedAt((x - dial.cx()) / UNIT, (y - dial.cy()) / UNIT);
         pointed = entryAt(slot) == null ? -1 : slot;
         if (pointed >= 0) focus(pointed);
     }
@@ -388,24 +434,24 @@ public class RadialScreen extends Screen {
         triggerImmediateNarration(false);
     }
 
-    /** Reports the entry in a slot, once until the caller answers with {@link #update}. */
+    /** Reports the entry in a slot. */
     private void take(int slot) {
         RadialEntry entry = entryAt(slot);
-        if (entry == null || !entry.enabled() || waiting()) return;
-        onEntry.accept(entry.id());
+        if (entry == null || !entry.enabled() || !ask("entry " + entry.id())) return;
+        onEntry.accept(this, entry.id());
     }
 
     private void act(String action) {
-        if (waiting()) return;
-        onAction.accept(action);
+        if (ask("action " + action)) onAction.accept(this, action);
     }
 
-    /** Whether a choice is still unanswered; if not, this one now is, and clicks. */
-    private boolean waiting() {
-        if (Util.getMillis() < waitingUntil) return true;
-        waitingUntil = Util.getMillis() + ANSWER_WAIT_MILLIS;
+    /** Whether this choice is to be reported: not while the same one still waits for its answer. If so, it clicks. */
+    private boolean ask(String choice) {
+        if (choice.equals(asked) && Util.getMillis() < askedUntil) return false;
+        asked = choice;
+        askedUntil = Util.getMillis() + ANSWER_WAIT_MILLIS;
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-        return false;
+        return true;
     }
 
     @Override
@@ -423,7 +469,11 @@ public class RadialScreen extends Screen {
             return true;
         }
         point(event.x(), event.y());
-        if (pointed >= 0) take(pointed);
+        Dial dial = dial(Minecraft.getInstance().getWindow());
+        // A click that misses a button beside the wheel must not take whatever lies in that direction.
+        double dx = (toDesign(event.x()) - dial.cx()) / UNIT;
+        double dy = (toDesign(event.y()) - dial.cy()) / UNIT;
+        if (pointed >= 0 && dial.ring().onWheel(dx, dy, CLICK_SPARE)) take(pointed);
         return true;
     }
 
@@ -438,8 +488,12 @@ public class RadialScreen extends Screen {
 
     @Override
     public boolean keyReleased(KeyEvent event) {
+        down.remove(event.key());
         if (!holding || !holdKey.matches(event)) return false;
         holding = false;
+        // As for a held button: what is under the cursor now, also when no movement was reported for it.
+        Window window = Minecraft.getInstance().getWindow();
+        point(Minecraft.getInstance().mouseHandler.getScaledXPos(window), Minecraft.getInstance().mouseHandler.getScaledYPos(window));
         if (pointed >= 0) take(pointed);
         return true;
     }
@@ -455,22 +509,27 @@ public class RadialScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
         if (key == InputConstants.KEY_ESCAPE) return super.keyPressed(event);
+        boolean repeat = !down.add(key);
+        // The held opening key repeats; it takes only when let go.
+        if (holding && holdKey.matches(event)) return true;
         for (RadialMenu.Action action : menu.actions()) {
             if (action.key() != 0 && action.key() == key) {
-                act(action.id());
+                if (!repeat) act(action.id());
                 return true;
             }
         }
         if (key >= InputConstants.KEY_1 && key < InputConstants.KEY_1 + RadialGeometry.SLOTS) {
             int slot = key - InputConstants.KEY_1;
-            if (entryAt(slot) != null) {
+            if (!repeat && entryAt(slot) != null) {
                 focus(slot);
                 take(slot);
             }
             return true;
         }
         switch (key) {
-            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER, InputConstants.KEY_SPACE -> take(focused);
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER, InputConstants.KEY_SPACE -> {
+                if (!repeat) take(focused);
+            }
             case InputConstants.KEY_RIGHT, InputConstants.KEY_DOWN, InputConstants.KEY_TAB -> step(1);
             case InputConstants.KEY_LEFT, InputConstants.KEY_UP -> step(-1);
             case InputConstants.KEY_PAGEDOWN -> turnPage(1);

@@ -152,23 +152,23 @@ public final class HudCanvas {
     }
 
     /**
-     * Rows one font pixel tall, as x, y, length triples in font pixels from ({@code x}, {@code y}): a shape that is no
-     * rectangle, drawn under one transform.
+     * Many rectangles, as x, y, wide, tall in font pixels from ({@code x}, {@code y}): a shape that is no rectangle,
+     * drawn under one transform.
      */
-    public void runs(int[] runs, double x, double y, int argb) {
+    public void rects(int[] rects, double x, double y, int argb) {
         int color = HudColors.faded(argb, alpha);
         if (color >>> 24 == 0) return;
         gui.pose().pushMatrix();
         gui.pose().scale(1.0F / guiScale, 1.0F / guiScale);
-        for (int i = 0; i + 2 < runs.length; i += 3) {
-            double left = x + runs[i] * UNIT;
-            double top = y + runs[i + 1] * UNIT;
-            gui.fill(window(left), window(top), window(left + runs[i + 2] * UNIT), window(top + UNIT), color);
+        for (int i = 0; i + 3 < rects.length; i += 4) {
+            double left = x + rects[i] * UNIT;
+            double top = y + rects[i + 1] * UNIT;
+            gui.fill(window(left), window(top), window(left + rects[i + 2] * UNIT), window(top + rects[i + 3] * UNIT), color);
         }
         gui.pose().popMatrix();
     }
 
-    /** An item's icon, 16 font pixels square. */
+    /** An item's icon, 16 font pixels square. The game draws items opaque, also on a {@link #faded} canvas. */
     public void item(ItemStack stack, double x, double y) {
         gui.pose().pushMatrix();
         gui.pose().translate(window(x) / (float) guiScale, window(y) / (float) guiScale);

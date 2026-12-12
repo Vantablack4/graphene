@@ -52,6 +52,8 @@ public final class RadialClientGameTest implements FabricClientGameTest {
             }
             resize(context, SIZES[0]);
             tapLeavesItOpen(context);
+            missesAndButtons(context);
+            aHeldKeyAndAChangedTile(context);
             keysAndPages(context, output);
             context.setScreen(() -> null);
         } catch (IOException failure) {
@@ -107,14 +109,55 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         expect(entries, List.of("song3"), "a press afterwards");
     }
 
+    private void missesAndButtons(ClientGameTestContext context) {
+        open(context, menu(), false);
+        RadialGeometry.Point bottom = context.computeOnClient(client -> ((RadialScreen) client.screen).tileCentre(4));
+        int height = context.computeOnClient(client -> client.getWindow().getHeight());
+        context.getInput().setCursorPos(bottom.x(), height - 2);
+        context.waitTick();
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+        expect(entries, List.of(), "a click past the ring");
+        RadialGeometry.Point button = context.computeOnClient(client -> ((RadialScreen) client.screen).actionCentre("slower"));
+        context.getInput().setCursorPos(button.x(), button.y());
+        context.waitTick();
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+        expect(actions, List.of("slower"), "a click on a button");
+        expect(entries, List.of(), "a click on a button takes no tile");
+    }
+
+    private void aHeldKeyAndAChangedTile(ClientGameTestContext context) {
+        context.setScreen(() -> null);
+        context.waitTick();
+        context.getInput().holdKey(options -> options.keyShift);
+        context.waitTick();
+        entries.clear();
+        context.runOnClient(client -> client.setScreen(new RadialScreen(menu(), (screen, id) -> entries.add(id),
+                (screen, id) -> actions.add(id)).holdKey(client.options.keyShift)));
+        context.waitTicks(2);
+        point(context, 1);
+        context.getInput().releaseKey(options -> options.keyShift);
+        context.waitTick();
+        expect(entries, List.of("song1"), "letting a held keyboard key go");
+
+        open(context, menu(), true);
+        point(context, 2);
+        context.runOnClient(client -> ((RadialScreen) client.screen).update(RadialMenu.builder(Component.literal("Müzik"))
+                .entry(RadialEntry.of("other", Component.literal("Başka"))).build()));
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitTick();
+        expect(entries, List.of(), "the tile under a held cursor changed");
+    }
+
     private void keysAndPages(ClientGameTestContext context, Path output) {
         open(context, menu(), false);
         context.getInput().pressKey(InputConstants.KEY_3);
         context.waitTick();
         expect(entries, List.of("song2"), "number key");
-        context.getInput().pressKey(InputConstants.KEY_4);
+        context.getInput().pressKey(InputConstants.KEY_3);
         context.waitTick();
-        expect(entries, List.of("song2"), "a second choice before the answer");
+        expect(entries, List.of("song2"), "the same choice again before the answer");
         context.runOnClient(client -> ((RadialScreen) client.screen).update(menu()));
         context.getInput().pressKey(InputConstants.KEY_Q);
         context.waitTick();
@@ -169,7 +212,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         entries.clear();
         actions.clear();
         context.runOnClient(client -> {
-            RadialScreen screen = new RadialScreen(menu, entries::add, actions::add);
+            RadialScreen screen = new RadialScreen(menu, (shown, id) -> entries.add(id), (shown, id) -> actions.add(id));
             if (held) screen.holdKey(client.options.keyUse);
             client.setScreen(screen);
         });
