@@ -37,8 +37,13 @@ public class RadialScreen extends Screen {
     private static final int BUTTON_TALL = 14;
     /** Font pixels kept beside the ring for the status line and the buttons. */
     private static final int SIDE = 86;
-    /** The game is dimmed a little, so the names read against a bright sky. */
-    private static final int SHADE = 0x66000000;
+    /** The wheel is dark glass with a thin gold rim: the game shows through, and the words still read. */
+    private static final int SHADE = 0x22000000;
+    private static final int GLASS = 0x99150E12;
+    private static final int GLASS_LIT = 0xCC45343D;
+    private static final int GLASS_HUB = 0xCC150E12;
+    private static final int RIM = HudColors.faded(HudColors.GOLD, 0.4D);
+    private static final int RIM_HUB = HudColors.faded(HudColors.GOLD, 0.8D);
 
     private final Consumer<String> onEntry;
     private final Consumer<String> onAction;
@@ -198,15 +203,13 @@ public class RadialScreen extends Screen {
         RadialEntry entry = entryAt(slot);
         if (entry == null) {
             HudCanvas dim = canvas.faded(0.5D);
-            dim.runs(shape.edge(), cx, cy, HudColors.OUTLINE);
-            dim.runs(shape.body(), cx, cy, HudColors.TRACK);
+            dim.runs(shape.edge(), cx, cy, RIM);
+            dim.runs(shape.body(), cx, cy, GLASS);
             return;
         }
         boolean lit = slot == focused;
-        canvas.runs(shape.edge(), cx, cy, lit ? HudColors.GOLD : HudColors.OUTLINE);
-        canvas.runs(shape.body(), cx, cy, lit ? HudColors.SLOT_LIGHT : HudColors.PANEL);
-        canvas.runs(shape.light(), cx, cy, HudColors.PANEL_LIGHT);
-        canvas.runs(shape.shade(), cx, cy, HudColors.PANEL_DARK);
+        canvas.runs(shape.edge(), cx, cy, lit ? HudColors.GOLD : RIM);
+        canvas.runs(shape.body(), cx, cy, lit ? GLASS_LIT : GLASS);
         if (lit) {
             // A second, softer gold line inside the edge.
             HudCanvas rim = canvas.faded(0.6D);
@@ -244,9 +247,8 @@ public class RadialScreen extends Screen {
         RadialGeometry.Shape shape = RadialGeometry.hub();
         double cx = dial.cx();
         double cy = dial.cy();
-        canvas.runs(shape.edge(), cx, cy, HudColors.OUTLINE);
-        canvas.runs(shape.body(), cx, cy, HudColors.TRACK);
-        canvas.runs(shape.light(), cx, cy, HudColors.PANEL_DARK);
+        canvas.runs(shape.edge(), cx, cy, RIM_HUB);
+        canvas.runs(shape.body(), cx, cy, GLASS_HUB);
         RadialEntry entry = entryAt(focused);
         if (entry == null) return;
         List<FormattedCharSequence> lines = new ArrayList<>();
@@ -331,11 +333,14 @@ public class RadialScreen extends Screen {
 
     /** A plate with its corners cut off. */
     private static void plate(HudCanvas canvas, HudArea area, boolean over) {
-        int edge = over ? HudColors.GOLD : HudColors.OUTLINE;
-        canvas.fill(area.x() + UNIT, area.y(), area.width() - 2 * UNIT, area.height(), edge);
-        canvas.fill(area.x(), area.y() + UNIT, area.width(), area.height() - 2 * UNIT, edge);
+        int edge = over ? HudColors.GOLD : RIM;
+        // Four edges and the inside, none over another, as they are all see-through.
+        canvas.fill(area.x() + UNIT, area.y(), area.width() - 2 * UNIT, UNIT, edge);
+        canvas.fill(area.x() + UNIT, area.bottom() - UNIT, area.width() - 2 * UNIT, UNIT, edge);
+        canvas.fill(area.x(), area.y() + UNIT, UNIT, area.height() - 2 * UNIT, edge);
+        canvas.fill(area.right() - UNIT, area.y() + UNIT, UNIT, area.height() - 2 * UNIT, edge);
         canvas.fill(area.x() + UNIT, area.y() + UNIT, area.width() - 2 * UNIT, area.height() - 2 * UNIT,
-                over ? HudColors.SLOT_LIGHT : HudColors.PANEL);
+                over ? GLASS_LIT : GLASS);
     }
 
     // ----- input -----
