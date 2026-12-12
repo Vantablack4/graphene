@@ -1,5 +1,6 @@
 package tytoo.grapheneuitest;
 
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -16,6 +17,7 @@ import tytoo.grapheneui.api.radial.RadialGeometry;
 import tytoo.grapheneui.api.radial.RadialMenu;
 import tytoo.grapheneui.api.radial.RadialScreen;
 
+import java.lang.reflect.Field;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -56,6 +58,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
             missesAndButtons(context);
             aHeldKeyAndAChangedTile(context);
             oneHoldAndRepeats(context);
+            releasesThatAreNotChoices(context);
             keysAndPages(context, output);
             context.setScreen(() -> null);
         } catch (IOException failure) {
@@ -189,6 +192,75 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.waitTick();
         expect(entries, List.of(), "what the tile stands for changed under a held cursor");
+    }
+
+    private void releasesThatAreNotChoices(ClientGameTestContext context) {
+        // Losing focus lets go of every button and key.
+        open(context, menu(), true);
+        point(context, 2);
+        boolean focused = context.computeOnClient(client -> client.isWindowActive());
+        context.runOnClient(client -> focus(client.getWindow(), false));
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitTick();
+        context.runOnClient(client -> focus(client.getWindow(), focused));
+        expect(entries, List.of(), "a release sent because the window lost focus");
+
+        // The button under a held cursor goes away: what is behind it was never pointed at.
+        open(context, menu(), true);
+        RadialGeometry.Point button = context.computeOnClient(client -> ((RadialScreen) client.screen).actionCentre("slower"));
+        context.getInput().setCursorPos(button.x(), button.y());
+        context.waitTick();
+        context.runOnClient(client -> ((RadialScreen) client.screen).update(RadialMenu.builder(Component.literal("M\u00fczik"))
+                .entry(RadialEntry.of("a", Component.literal("A"))).entry(RadialEntry.of("b", Component.literal("B")))
+                .entry(RadialEntry.of("c", Component.literal("C"))).build()));
+        context.waitTicks(2);
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitTick();
+        expect(entries, List.of(), "a button that went away under a held cursor");
+
+        // A new state leaves the light where the arrow keys put it, not where the mouse rests.
+        open(context, menu(), false);
+        point(context, 2);
+        // Told to the screen directly: an unfocused test window reports no movement of its own.
+        context.runOnClient(client -> {
+            RadialScreen screen = (RadialScreen) client.screen;
+            RadialGeometry.Point at = screen.tileCentre(2);
+            double scale = client.getWindow().getGuiScale();
+            screen.mouseMoved(at.x() / scale, at.y() / scale);
+        });
+        context.getInput().pressKey(InputConstants.KEY_RIGHT);
+        context.waitTick();
+        context.runOnClient(client -> ((RadialScreen) client.screen).update(menu()));
+        String lit = context.computeOnClient(client -> ((RadialScreen) client.screen).litEntry());
+        check(lit.equals("song3"), "arrows keep the light through a new state, but it is on " + lit);
+
+        // The opening key bound to a number: its repeats after a click are not that number.
+        context.setScreen(() -> null);
+        context.waitTick();
+        context.getInput().holdKey(options -> options.keyHotbarSlots[2]);
+        context.waitTick();
+        entries.clear();
+        context.runOnClient(client -> client.setScreen(new RadialScreen(menu(), (screen, id) -> entries.add(id),
+                (screen, id) -> actions.add(id)).holdKey(client.options.keyHotbarSlots[2])));
+        context.waitTicks(2);
+        point(context, 3);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+        press(context, InputConstants.KEY_3);
+        expect(entries, List.of("song3"), "the opening key's repeat after a click");
+        context.getInput().releaseKey(options -> options.keyHotbarSlots[2]);
+        context.waitTick();
+    }
+
+    /** What the window reports after GLFW's focus callback; a test cannot take the desktop's focus away. */
+    private static void focus(Window window, boolean focused) {
+        try {
+            Field field = Window.class.getDeclaredField("focused");
+            field.setAccessible(true);
+            field.setBoolean(window, focused);
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
     }
 
     private static void press(ClientGameTestContext context, int key) {
