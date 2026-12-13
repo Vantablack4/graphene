@@ -10,8 +10,8 @@ import java.util.function.ToIntFunction;
  */
 final class HubText {
     static final int LINE = 10;
-    static final int MOST_LINES = 5;
-    private static final int INSET = 2;
+    static final int MOST_LINES = 4;
+    private static final int INSET = 1;
     private static final String ELLIPSIS = "…";
 
     /** Text in one colour taking at most {@code most} lines; a line break in it starts a line. */

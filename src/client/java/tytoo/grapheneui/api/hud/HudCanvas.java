@@ -156,6 +156,18 @@ public final class HudCanvas {
     }
 
     /**
+     * Pixel art in one colour: a row of the string is a row of squares {@code cell} design pixels wide, and {@code #} is
+     * a filled one. The top left corner is at ({@code x}, {@code y}).
+     */
+    public void bitmap(double x, double y, double cell, int argb, String... rows) {
+        for (int row = 0; row < rows.length; row++) {
+            for (int column = 0; column < rows[row].length(); column++) {
+                if (rows[row].charAt(column) == '#') fill(x + column * cell, y + row * cell, cell, cell, argb);
+            }
+        }
+    }
+
+    /**
      * Many rectangles, as x, y, wide, tall in font pixels from ({@code x}, {@code y}): a shape that is no rectangle,
      * drawn under one transform.
      */

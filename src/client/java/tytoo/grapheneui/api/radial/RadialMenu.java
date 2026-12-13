@@ -13,8 +13,8 @@ import java.util.Set;
  * moves (empty for the first), and {@code status} a line under the wheel, such as an answer from the server.
  *
  * <p>A {@code quiet} menu lights and names nothing until the mouse or the keys point at it: a picture tile carries no
- * name, and the hub says it. {@code centre}, when not null, is what a click on the hub takes; it is reported as an action
- * and its label stands in the hub while no tile is lit.
+ * name until it is lit. {@code centre}, when not null, is what a click on the hub takes: the hub is then a button with a
+ * magnifying glass that says nothing else, the click is reported as an action, and the label is only narrated.
  */
 public record RadialMenu(Component title, List<RadialEntry> entries, List<Action> actions, Component status,
         boolean statusBad, String focus, boolean quiet, Action centre) {

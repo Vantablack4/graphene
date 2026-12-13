@@ -29,6 +29,7 @@ class RadialGeometryTest {
         assertEquals(-1, RadialGeometry.pointedAt(0, -RadialGeometry.INNER));
         assertEquals(0, RadialGeometry.pointedAt(0, -RadialGeometry.INNER - 1));
         assertEquals(2, RadialGeometry.pointedAt(400, 0));
+        assertEquals(-1, RadialGeometry.pointedAt(RadialGeometry.INNER * RadialGeometry.STRETCH - 1, 0));
         assertEquals(5, RadialGeometry.pointedAt(-300, 300));
     }
 
@@ -44,7 +45,7 @@ class RadialGeometryTest {
             RadialGeometry ring = RadialGeometry.of(size);
             int[] pixels = new int[RadialGeometry.SLOTS];
             for (int row = -size; row < size; row++) {
-                for (int column = -size; column < size; column++) {
+                for (int column = -ring.halfWidth(); column < ring.halfWidth(); column++) {
                     int owners = 0;
                     for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) {
                         if (!ring.inTile(slot, column, row)) continue;
@@ -57,8 +58,10 @@ class RadialGeometryTest {
             }
             // Mirrored tiles are alike, and the drawn runs cover the tile exactly once.
             for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) {
-                assertEquals(pixels[slot % 2 == 0 ? 0 : 1], pixels[slot]);
-                RadialGeometry.Shape shape = ring.tile(slot);
+                // Wider than tall, so the tiles at the sides are not the ones at top and bottom turned round.
+                int like = slot % 2 == 1 ? 1 : slot % 4;
+                assertEquals(pixels[like], pixels[slot], "slot " + slot + " at " + size);
+                RadialGeometry.Tile shape = ring.tile(slot);
                 assertEquals(pixels[slot], area(shape.edge()) + area(shape.body()));
             }
         }
@@ -154,6 +157,13 @@ class RadialGeometryTest {
                 }
             }
         }
+    }
+
+    @Test
+    void aShortDetailAndHintAreNotBrokenApart() {
+        List<HubText.Line> lines = HubText.of(List.of(new HubText.Part("2:14", 1, 2), new HubText.Part("Tıkla: seç", 2, 2)),
+                value -> value.equals("2:14") ? 20 : 5 * value.length() - 4);
+        assertEquals(List.of("2:14", "Tıkla: seç"), lines.stream().map(HubText.Line::text).toList());
     }
 
     private static int area(int[] rects) {

@@ -15,7 +15,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
+import tytoo.grapheneui.api.hud.HidesGameHud;
 import tytoo.grapheneui.api.hud.HudArea;
+import tytoo.grapheneui.api.hud.HudButton;
 import tytoo.grapheneui.api.hud.HudCanvas;
 import tytoo.grapheneui.api.hud.HudColors;
 import tytoo.grapheneui.api.hud.HudKey;
@@ -27,30 +29,38 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 
 /**
- * An angular radial menu drawn with the HUD set: up to eight tiles round a hub, chosen by the direction of the mouse, so
+ * An angular radial menu drawn with the HUD set: up to eight plum tiles round a hub, inside a gold rim, chosen by the direction of the mouse, so
  * there is no small thing to hit. A click takes the lit tile; so does letting go of {@link #holdKey the key that opened
  * it}, a number key, or Enter. A {@link RadialMenu#quiet quiet} menu shows nothing as chosen until one of these points at
  * it. The screen only reports what was chosen: the caller decides what that means, and a server
  * checks it. It neither closes nor changes by itself; call {@link #update} or {@link #onClose}. The same choice is not
  * reported twice within a second unless {@link #update} answers it first.
  */
-public class RadialScreen extends Screen {
+public class RadialScreen extends Screen implements HidesGameHud {
     private static final int UNIT = HudCanvas.UNIT;
     private static final long ANSWER_WAIT_MILLIS = 1000L;
     private static final int STATUS_LINE = 10;
-    private static final int BUTTON_TALL = 18;
+    private static final int BUTTON_TALL = 22;
     /** A click this far past the ring still counts; further out it takes nothing. */
     private static final int CLICK_SPARE = 4;
     /** Font pixels kept beside the ring for the status line and the buttons. */
-    private static final int SIDE = 86;
-    /** The wheel is dark glass with a thin gold rim: the game shows through, and the words still read. */
-    private static final int SHADE = 0x22000000;
-    private static final int GLASS = HudColors.faded(HudColors.OUTLINE, 0.6D);
-    private static final int GLASS_LIT = HudColors.faded(HudColors.SLOT_LIGHT, 0.8D);
-    // Nearly solid: the game's crosshair lies right under the hub's words.
-    private static final int GLASS_HUB = HudColors.faded(HudColors.OUTLINE, 0.94D);
-    private static final int RIM = HudColors.faded(HudColors.GOLD, 0.4D);
-    private static final int RIM_HUB = HudColors.faded(HudColors.GOLD, 0.8D);
+    private static final int SIDE = 50;
+    private static final int SHADE = 0x57120C10;
+    private static final int TILE = HudColors.faded(HudColors.HOLLOW, 0.92D);
+    private static final int TILE_EMPTY = HudColors.faded(HudColors.TRACK, 0.96D);
+    private static final int BEVEL_LIGHT = 0xFF6E5C66;
+    private static final int BEVEL_DARK = 0xFF0B0709;
+    private static final int BEVEL_FAINT = 0xFF170F13;
+    private static final int RIM_GOLD = 0xFFC9A463;
+    private static final int HUB_BEVEL_LIGHT = 0xFF4D3B45;
+    private static final int LENS_PRESSED = 0xFFEBCD92;
+    /** The plus of an empty tile and the magnifying glass of the hub, in squares of 3 design pixels. */
+    private static final int ART = 3;
+    private static final String[] PLUS = {"..#..", "..#..", "#####", "..#..", "..#.."};
+    private static final String[] LENS = {"..###....", ".#...#...", "#.....#..", "#.....#..", "#.....#..", ".#...##..",
+        "..###.##.", ".......##", "........#"};
+    /** The small triangle of something going on right now. */
+    private static final String[] LIVE = {"#....", "##...", "###..", "####.", "###..", "##...", "#...."};
 
     private final BiConsumer<RadialScreen, String> onEntry;
     private final BiConsumer<RadialScreen, String> onAction;
@@ -188,8 +198,10 @@ public class RadialScreen extends Screen {
         Dial dial = dial(canvas.width(), canvas.height());
         layWords(canvas, dial.ring());
         for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) tile(canvas, dial, slot);
+        RadialGeometry.Rim rim = dial.ring().rim();
+        canvas.rects(rim.dark(), dial.cx(), dial.cy(), HudColors.OUTLINE);
+        canvas.rects(rim.gold(), dial.cx(), dial.cy(), RIM_GOLD);
         hub(canvas, dial);
-        title(canvas, dial);
         side(canvas, dial);
     }
 
@@ -200,7 +212,8 @@ public class RadialScreen extends Screen {
     private static Dial dial(double canvasWidth, double canvasHeight) {
         int wide = (int) canvasWidth / UNIT;
         int tall = (int) canvasHeight / UNIT;
-        RadialGeometry ring = RadialGeometry.of(Math.min((tall - 4) / 2, wide / 2 - SIDE));
+        int across = (int) ((wide / 2 - SIDE) / RadialGeometry.STRETCH);
+        RadialGeometry ring = RadialGeometry.of(Math.min((tall - 8) / 2, across));
         return new Dial(ring, even(canvasWidth / 2.0D), even(canvasHeight / 2.0D));
     }
 
@@ -228,9 +241,9 @@ public class RadialScreen extends Screen {
     private void layWords(HudCanvas canvas, RadialGeometry ring) {
         for (int slot = 0; slot < RadialGeometry.SLOTS; slot++) {
             RadialEntry entry = entryAt(slot);
-            if (entry == null) continue;
+            if (entry == null || entry.vacant()) continue;
             RadialEntry.Picture picture = entry.picture();
-            String name = menu.quiet() && picture != null ? "" : entry.label().getString();
+            String name = entry.label().getString();
             String of = ring.outer() + "/" + (picture == null ? "" : picture.width() + "x" + picture.height()) + "/" + name;
             if (of.equals(wordsOf[slot])) continue;
             wordsOf[slot] = of;
@@ -242,26 +255,33 @@ public class RadialScreen extends Screen {
     }
 
     private void tile(HudCanvas canvas, Dial dial, int slot) {
-        RadialGeometry.Shape shape = dial.ring().tile(slot);
+        RadialGeometry.Tile shape = dial.ring().tile(slot);
         double cx = dial.cx();
         double cy = dial.cy();
         RadialEntry entry = entryAt(slot);
-        if (entry == null) {
-            HudCanvas dim = canvas.faded(0.5D);
-            dim.rects(shape.edge(), cx, cy, RIM);
-            dim.rects(shape.body(), cx, cy, GLASS);
+        boolean empty = entry == null || entry.vacant();
+        boolean lit = entry != null && lit(slot);
+        canvas.rects(shape.edge(), cx, cy, HudColors.OUTLINE);
+        if (lit) {
+            canvas.rects(shape.body(), cx, cy, HudColors.SLOT_LIGHT);
+            canvas.rects(shape.ring(), cx, cy, HudColors.GOLD);
+        } else if (empty) {
+            canvas.rects(shape.body(), cx, cy, TILE_EMPTY);
+            canvas.rects(shape.sunk(), cx, cy, BEVEL_DARK);
+        } else {
+            canvas.rects(shape.body(), cx, cy, TILE);
+            canvas.rects(shape.light(), cx, cy, BEVEL_LIGHT);
+            canvas.rects(shape.shade(), cx, cy, BEVEL_DARK);
+            canvas.rects(shape.faint(), cx, cy, BEVEL_FAINT);
+        }
+        if (entry == null) return;
+        if (!entry.vacant()) {
+            words(canvas, dial, slot, entry);
             return;
         }
-        boolean lit = lit(slot);
-        canvas.rects(shape.edge(), cx, cy, lit ? HudColors.GOLD : RIM);
-        canvas.rects(shape.body(), cx, cy, lit ? GLASS_LIT : GLASS);
-        if (lit) {
-            // A second, softer gold line inside the edge.
-            HudCanvas rim = canvas.faded(0.6D);
-            rim.rects(shape.light(), cx, cy, HudColors.GOLD);
-            rim.rects(shape.shade(), cx, cy, HudColors.GOLD);
-        }
-        words(canvas, dial, slot, entry);
+        RadialGeometry.Point middle = dial.ring().centre(slot);
+        double half = PLUS.length * ART / 2.0D;
+        canvas.bitmap(cx + middle.x() * UNIT - half, cy + middle.y() * UNIT - half, ART, HudColors.LABEL, PLUS);
     }
 
     /**
@@ -274,60 +294,69 @@ public class RadialScreen extends Screen {
         return !(holding && pointed < 0);
     }
 
-    /** The icon or picture with its number, the state's square, and the name, all inside the tile. */
+    /** The icon or picture, the state's mark, and the name, all inside the tile. A quiet picture is named only when lit. */
     private void words(HudCanvas canvas, Dial dial, int slot, RadialEntry entry) {
         TileText text = words[slot];
         double x = dial.cx() + text.iconX() * UNIT;
         double y = dial.cy() + text.iconY() * UNIT;
-        Component number = Component.literal(Integer.toString(slot + 1));
         if (entry.picture() != null) {
             double right = x + text.iconWide() * UNIT;
             double bottom = y + text.iconTall() * UNIT;
             int scale = Minecraft.getInstance().getWindow().getGuiScale();
             entry.picture().painter().paint(canvas.gui(), canvas.window(x) / scale, canvas.window(y) / scale,
                     canvas.window(right) / scale, canvas.window(bottom) / scale, lit(slot));
-            canvas.outlinedText(number, right - canvas.textWidth(number), bottom - 9 * UNIT, HudColors.LABEL);
-        } else if (entry.icon().isEmpty()) {
-            canvas.text(number, even(x + 8 * UNIT - canvas.textWidth(number) / 2.0D), y + 3 * UNIT, HudColors.LABEL);
-        } else {
+        } else if (!entry.icon().isEmpty()) {
             canvas.item(entry.icon(), x, y);
-            // Like the count on a stack, over the icon's corner.
-            canvas.outlinedText(number, x + 16 * UNIT - canvas.textWidth(number), y + 7 * UNIT, HudColors.LABEL);
         }
-        if (entry.mark() != RadialEntry.Mark.NONE) {
+        if (entry.mark() == RadialEntry.Mark.LIVE) {
+            canvas.bitmap(x - 3 * UNIT, y, UNIT, HudColors.GREEN, LIVE);
+        } else if (entry.mark() == RadialEntry.Mark.CHOSEN) {
             canvas.fill(x - UNIT, y, 5 * UNIT, 5 * UNIT, HudColors.OUTLINE);
-            canvas.fill(x, y + UNIT, 3 * UNIT, 3 * UNIT,
-                    entry.mark() == RadialEntry.Mark.LIVE ? HudColors.GREEN : HudColors.GOLD);
+            canvas.fill(x, y + UNIT, 3 * UNIT, 3 * UNIT, HudColors.GOLD);
         }
-        int color = !entry.enabled() ? HudColors.LABEL : lit(slot) ? HudColors.GOLD : HudColors.TEXT;
+        if (menu.quiet() && entry.picture() != null && !lit(slot)) return;
+        int color = !entry.enabled() ? HudColors.LABEL
+                : entry.mark() == RadialEntry.Mark.LIVE ? HudColors.GREEN : lit(slot) ? HudColors.GOLD : HudColors.TEXT;
         for (TileText.Line line : text.lines()) {
             canvas.text(Component.literal(line.text()), dial.cx() + line.x() * UNIT, dial.cy() + (line.y() - 1) * UNIT, color);
         }
     }
 
+    /** With a centre choice the hub is a button with a magnifying glass; without one it says what the lit tile is. */
     private void hub(HudCanvas canvas, Dial dial) {
-        RadialGeometry.Shape shape = RadialGeometry.hub();
+        RadialGeometry.Hub shape = RadialGeometry.hub();
         double cx = dial.cx();
         double cy = dial.cy();
-        canvas.rects(shape.edge(), cx, cy, RIM_HUB);
-        canvas.rects(shape.body(), cx, cy, GLASS_HUB);
-        RadialEntry entry = entryAt(focused);
-        RadialMenu.Action centre = menu.centre();
-        boolean over = centre != null && overHub(cursorX(), cursorY(), dial);
-        if (centre != null && (over || entry == null || menu.quiet() && !lit(focused))) {
-            say(canvas, dial, List.of(new HubText.Part(centre.label().getString(), over ? HudColors.GOLD : HudColors.LABEL, 3)));
+        boolean button = menu.centre() != null;
+        boolean over = button && overHub(cursorX(), cursorY(), dial);
+        boolean down = over && Minecraft.getInstance().mouseHandler.isLeftPressed();
+        canvas.rects(shape.seat(), cx, cy, HudColors.OUTLINE);
+        canvas.rects(shape.edge(), cx, cy, HudColors.OUTLINE);
+        canvas.rects(shape.face(), cx, cy, down ? HudColors.TRACK : over ? HudColors.PANEL : HudColors.HOLLOW);
+        if (over) {
+            canvas.rects(shape.ring(), cx, cy, down ? RIM_GOLD : HudColors.GOLD);
+        } else {
+            canvas.rects(shape.light(), cx, cy, HUB_BEVEL_LIGHT);
+            canvas.rects(shape.shade(), cx, cy, HudColors.PANEL);
+        }
+        if (button) {
+            double top = cy - 12 + (down ? UNIT : 0);
+            canvas.bitmap(cx - 12, top, ART, down ? LENS_PRESSED : over ? HudColors.GOLD : HudColors.STATUS, LENS);
             return;
         }
+        RadialEntry entry = entryAt(focused);
         if (entry == null || menu.quiet() && !lit(focused)) return;
-        // The tile already names it, unless the name was too long for it or the menu is quiet.
-        boolean unnamed = menu.quiet() && entry.picture() != null || words[focused].cut();
+        // The tile already names it, unless the name was too long for it.
+        boolean unnamed = words[focused] != null && words[focused].cut();
         List<HubText.Part> parts = new ArrayList<>();
         if (unnamed) parts.add(new HubText.Part(entry.label().getString(), HudColors.TEXT, 2));
         if (!entry.detail().getString().isEmpty()) {
             parts.add(new HubText.Part(entry.detail().getString(), entry.enabled() ? HudColors.STATUS : HudColors.RED,
-                    unnamed ? 1 : 3));
+                    unnamed ? 1 : 2));
         }
-        if (!entry.hint().getString().isEmpty()) parts.add(new HubText.Part(entry.hint().getString(), HudColors.GOLD, 2));
+        if (!entry.hint().getString().isEmpty()) {
+            parts.add(new HubText.Part(entry.hint().getString(), HudColors.GOLD, unnamed ? 1 : 2));
+        }
         say(canvas, dial, parts);
     }
 
@@ -343,17 +372,9 @@ public class RadialScreen extends Screen {
         return RadialGeometry.inHub((x - dial.cx()) / UNIT, (y - dial.cy()) / UNIT, 0);
     }
 
-    /** Over the ring, where the window has room for it. */
-    private void title(HudCanvas canvas, Dial dial) {
-        double y = dial.cy() - (dial.ring().outer() + 14) * UNIT;
-        if (y < 0) return;
-        Component text = HudCanvas.headingText(menu.title());
-        canvas.outlinedText(text, even(dial.cx() - canvas.textWidth(text) / 2.0D), y, HudColors.HEADING);
-    }
-
     /** Beside the ring: the status line, the actions one under the other, and the pager. */
     private void side(HudCanvas canvas, Dial dial) {
-        double left = dial.cx() + (dial.ring().outer() + 6) * UNIT;
+        double left = dial.cx() + (dial.ring().halfWidth() + RadialGeometry.RIM + 4) * UNIT;
         List<HudKey> keys = new ArrayList<>();
         int widest = 0;
         for (RadialMenu.Action action : menu.actions()) {
@@ -405,7 +426,7 @@ public class RadialScreen extends Screen {
     }
 
     private static int buttonWide(HudCanvas canvas, HudKey key, Component label) {
-        return canvas.textWidth(label) + (key == null ? 10 * UNIT : key.width(canvas) + 11 * UNIT);
+        return canvas.textWidth(label) + (key == null ? 10 * UNIT : key.width(canvas) + 12 * UNIT);
     }
 
     /** Draws one button, with the key that does the same as a key cap, and says where it is. */
@@ -413,13 +434,13 @@ public class RadialScreen extends Screen {
             double mouseX, double mouseY) {
         HudArea area = new HudArea((int) x, (int) y, buttonWide(canvas, key, label), BUTTON_TALL * UNIT);
         boolean over = contains(area, mouseX, mouseY);
-        plate(canvas, area, over);
+        int sunk = HudButton.draw(canvas, area, over, over && Minecraft.getInstance().mouseHandler.isLeftPressed());
         double textX = area.x() + 5 * UNIT;
         if (key != null) {
-            key.draw(canvas, area.x() + 2 * UNIT, area.y() + 2 * UNIT);
-            textX = area.x() + 2 * UNIT + key.width(canvas) + 4 * UNIT;
+            key.draw(canvas, area.x() + 3 * UNIT, area.y() + 3 * UNIT + sunk);
+            textX = area.x() + 3 * UNIT + key.width(canvas) + 4 * UNIT;
         }
-        canvas.text(label, textX, area.y() + 4 * UNIT, over ? HudColors.GOLD : HudColors.TEXT);
+        canvas.text(label, textX, area.y() + 5 * UNIT + sunk, over ? HudColors.GOLD : HudColors.TEXT);
         return new Button(action, pageStep, area);
     }
 
@@ -432,18 +453,6 @@ public class RadialScreen extends Screen {
             return new RadialGeometry.Point((area.x() + area.width() / 2) * pixel / UNIT, (area.y() + area.height() / 2) * pixel / UNIT);
         }
         return null;
-    }
-
-    /** A plate with its corners cut off. */
-    private static void plate(HudCanvas canvas, HudArea area, boolean over) {
-        int edge = over ? HudColors.GOLD : RIM;
-        // Four edges and the inside, none over another, as they are all see-through.
-        canvas.fill(area.x() + UNIT, area.y(), area.width() - 2 * UNIT, UNIT, edge);
-        canvas.fill(area.x() + UNIT, area.bottom() - UNIT, area.width() - 2 * UNIT, UNIT, edge);
-        canvas.fill(area.x(), area.y() + UNIT, UNIT, area.height() - 2 * UNIT, edge);
-        canvas.fill(area.right() - UNIT, area.y() + UNIT, UNIT, area.height() - 2 * UNIT, edge);
-        canvas.fill(area.x() + UNIT, area.y() + UNIT, area.width() - 2 * UNIT, area.height() - 2 * UNIT,
-                over ? GLASS_LIT : GLASS);
     }
 
     // ----- input -----

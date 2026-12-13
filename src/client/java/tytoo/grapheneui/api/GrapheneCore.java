@@ -1,5 +1,9 @@
 package tytoo.grapheneui.api;
 
+import tytoo.grapheneui.api.hud.HidesGameHud;
+import net.minecraft.client.Minecraft;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
@@ -504,7 +508,19 @@ private static GrapheneGlobalConfig mergeGlobalConfig() {
     @Override
     public void onInitializeClient() {
         PictureInPictureRendererRegistry.register(context -> new GrapheneFrontLitEntityRenderer(context.bufferSource()));
+        hideGameHudUnder();
         ClientLifecycleEvents.CLIENT_STARTED.register(ignoredClient -> startIfConsumersRegistered());
+    }
+
+    private static void hideGameHudUnder() {
+        for (Identifier element : List.of(VanillaHudElements.CROSSHAIR, VanillaHudElements.HOTBAR,
+                VanillaHudElements.ARMOR_BAR, VanillaHudElements.HEALTH_BAR, VanillaHudElements.FOOD_BAR,
+                VanillaHudElements.AIR_BAR, VanillaHudElements.MOUNT_HEALTH, VanillaHudElements.INFO_BAR,
+                VanillaHudElements.EXPERIENCE_LEVEL, VanillaHudElements.HELD_ITEM_TOOLTIP)) {
+            HudElementRegistry.replaceElement(element, vanilla -> (graphics, delta) -> {
+                if (!(Minecraft.getInstance().screen instanceof HidesGameHud)) vanilla.extractRenderState(graphics, delta);
+            });
+        }
     }
 
     private record OwnedValue<T>(T value, String owner) {
