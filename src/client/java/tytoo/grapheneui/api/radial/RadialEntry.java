@@ -15,9 +15,12 @@ import java.util.Objects;
  */
 public record RadialEntry(String id, Component label, ItemStack icon, Component detail, Component hint, Mark mark,
         boolean enabled, Picture picture, boolean vacant) {
-    /** The small square before the name: the one the player has picked, or one something is going on with right now. */
+    /**
+     * The small sign before the name: the one the player has picked, one something is going on with right now, or, for
+     * music, one that is being played.
+     */
     public enum Mark {
-        NONE, CHOSEN, LIVE
+        NONE, CHOSEN, LIVE, NOTE
     }
 
     /**

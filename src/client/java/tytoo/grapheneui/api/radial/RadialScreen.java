@@ -62,6 +62,9 @@ public class RadialScreen extends Screen implements HidesGameHud {
     /** The small triangle of something going on right now. */
     private static final String[] LIVE = {"#....", "##...", "###..", "####.", "###..", "##...", "#...."};
 
+    private static final String[] NOTE = {"...#...", "...##..", "...#.#.", "...#.#.", "...#...", ".###...", "####...",
+        ".##...."};
+
     private final BiConsumer<RadialScreen, String> onEntry;
     private final BiConsumer<RadialScreen, String> onAction;
     private RadialMenu menu;
@@ -308,15 +311,18 @@ public class RadialScreen extends Screen implements HidesGameHud {
         } else if (!entry.icon().isEmpty()) {
             canvas.item(entry.icon(), x, y);
         }
+        boolean live = entry.mark() == RadialEntry.Mark.LIVE || entry.mark() == RadialEntry.Mark.NOTE;
         if (entry.mark() == RadialEntry.Mark.LIVE) {
             canvas.bitmap(x - 3 * UNIT, y, UNIT, HudColors.GREEN, LIVE);
+        } else if (entry.mark() == RadialEntry.Mark.NOTE) {
+            canvas.bitmap(x - 4 * UNIT, y - UNIT, UNIT, HudColors.GREEN, NOTE);
         } else if (entry.mark() == RadialEntry.Mark.CHOSEN) {
             canvas.fill(x - UNIT, y, 5 * UNIT, 5 * UNIT, HudColors.OUTLINE);
             canvas.fill(x, y + UNIT, 3 * UNIT, 3 * UNIT, HudColors.GOLD);
         }
         if (menu.quiet() && entry.picture() != null && !lit(slot)) return;
         int color = !entry.enabled() ? HudColors.LABEL
-                : entry.mark() == RadialEntry.Mark.LIVE ? HudColors.GREEN : lit(slot) ? HudColors.GOLD : HudColors.TEXT;
+                : live ? HudColors.GREEN : lit(slot) ? HudColors.GOLD : HudColors.TEXT;
         for (TileText.Line line : text.lines()) {
             canvas.text(Component.literal(line.text()), dial.cx() + line.x() * UNIT, dial.cy() + (line.y() - 1) * UNIT, color);
         }

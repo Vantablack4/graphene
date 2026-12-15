@@ -311,6 +311,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
                 entry = entry.withMark(RadialEntry.Mark.LIVE).withDetail(Component.literal("2 kişi çalıyor"))
                         .withHint(Component.literal("Tıkla: katıl"));
             }
+            if (i == 4) entry = entry.withMark(RadialEntry.Mark.NOTE).withDetail(Component.literal("Sen çalıyorsun"));
             menu.entry(entry);
         }
         return menu.action("leave", Component.literal("Ayrıl"), InputConstants.KEY_Q)
