@@ -42,6 +42,9 @@ import java.util.concurrent.CompletableFuture;
  *     <li>Hand-off: {@link #openWhenReady(Screen)} keeps this page on screen until the next screen's page is ready,
  *     then draws this page's last texture under the next one until it has painted.</li>
  *     <li>Text selection: allowed unless the config says otherwise.</li>
+ *     <li>Guests: a page screen that answers {@link #acceptsGuest} with true is a host. A page screen opened while its
+ *     host is on screen does not replace it: the host's page shows it in an iframe, and the two share one web view and
+ *     one bridge. See {@link #enterHost(Minecraft, Screen)}.</li>
  * </ul>
  *
  * <p>Graphene ships no look: the page brings its own styles. Subclasses register bridge handlers in
@@ -50,6 +53,15 @@ import java.util.concurrent.CompletableFuture;
 public class GraphenePageScreen extends Screen {
     public static final String ESCAPE_CHANNEL = "graphene:escape";
     public static final String INIT_CHANNEL = "graphene:init";
+    /**
+     * To a host's page: {@code {"id": n, "url": "...", "title": "..."}} when a guest came, {@code {"id": 0}} when it
+     * left. The page may also request it, after a reload.
+     */
+    public static final String GUEST_CHANNEL = "graphene:guest";
+    /**
+     * From a host's page: {@code {"id": n}}, the guest with that id is no longer shown.
+     */
+    public static final String GUEST_LEAVE_CHANNEL = "graphene:guest-leave";
 
     private final String url;
     private final BrowserSurfaceConfig config;
@@ -65,6 +77,10 @@ public class GraphenePageScreen extends Screen {
     private boolean retainedForHandoff;
     private GraphenePageHandoff pendingHandoff;
     private GraphenePageUnderlay underlay;
+    private static int lastGuestId;
+    private GraphenePageScreen host;
+    private GraphenePageScreen guest;
+    private int guestId;
 
     protected GraphenePageScreen(Builder builder) {
         super(Objects.requireNonNull(builder, "builder").title);
@@ -89,6 +105,10 @@ public class GraphenePageScreen extends Screen {
      */
     public static void openWhenReady(Minecraft minecraft, Screen next) {
         Objects.requireNonNull(minecraft, "minecraft");
+        if (enterHost(minecraft, next)) {
+            return;
+        }
+
         if (minecraft.screen instanceof GraphenePageScreen current) {
             current.openWhenReady(next);
             return;
@@ -108,6 +128,10 @@ public class GraphenePageScreen extends Screen {
      */
     public void openWhenReady(Screen next) {
         Objects.requireNonNull(next, "next");
+        if (enterHost(minecraft, next)) {
+            return;
+        }
+
         if (minecraft.screen != this || webView == null) {
             minecraft.setScreen(next);
             return;
@@ -119,6 +143,124 @@ public class GraphenePageScreen extends Screen {
 
         GraphenePageHandoff handoff = GraphenePageHandoff.begin(minecraft, this, next, () -> completeHandoff(next));
         pendingHandoff = handoff.isDone() ? null : handoff;
+    }
+
+    /**
+     * Makes {@code next} a guest of the screen on screen, when that one takes it. Client thread.
+     * {@link Minecraft#setScreen} asks this first, so a mod's own opening code needs no change; only code that builds a
+     * page screen off screen (a hand-off of its own) asks it before it begins.
+     *
+     * @return false when {@code next} has to be a screen of its own; nothing was done then
+     */
+    public static boolean enterHost(Minecraft minecraft, Screen next) {
+        if (!(next instanceof GraphenePageScreen page) || page.webView != null
+                || !(minecraft.screen instanceof GraphenePageScreen current) || current == page
+                || current.webView == null || !current.acceptsGuest(page)) {
+            return false;
+        }
+
+        current.admit(page);
+        return true;
+    }
+
+    /**
+     * The page of type {@code type} the player sees: the screen itself, or the guest in it; else {@code null}. Use it in
+     * place of {@code minecraft.screen instanceof X}.
+     */
+    public static <T> T shown(Minecraft minecraft, Class<T> type) {
+        Screen screen = minecraft.screen;
+        if (screen instanceof GraphenePageScreen page && type.isInstance(page.guest)) {
+            return type.cast(page.guest);
+        }
+
+        return type.isInstance(screen) ? type.cast(screen) : null;
+    }
+
+    /**
+     * Whether the player sees this page, as the screen or as a guest in it. Use it in place of
+     * {@code minecraft.screen == this}.
+     */
+    public boolean isOnScreen() {
+        return minecraft.screen == (host != null ? host : this);
+    }
+
+    /**
+     * Whether this page stands inside another page's window, which then draws the frame, the title and the cross.
+     */
+    public boolean isGuest() {
+        return host != null;
+    }
+
+    /**
+     * The guest this host shows now, or {@code null}.
+     */
+    public GraphenePageScreen guest() {
+        return guest;
+    }
+
+    /**
+     * Whether this page shows {@code page} inside its own window. A host's page listens on {@value #GUEST_CHANNEL}.
+     */
+    protected boolean acceptsGuest(GraphenePageScreen page) {
+        return false;
+    }
+
+    private void admit(GraphenePageScreen page) {
+        dismissGuest();
+        lastGuestId = lastGuestId == Integer.MAX_VALUE ? 1 : lastGuestId + 1;
+        guest = page;
+        page.host = this;
+        page.parent = null;
+        page.guestId = lastGuestId;
+        page.webView = webView;
+        GrapheneBridge bridge = webView.bridge();
+        if (page.initPayload != null) {
+            page.track(bridge.onRequest(INIT_CHANNEL, (channel, payload) -> CompletableFuture.completedFuture(page.initPayload)));
+        }
+
+        page.configureBridge(bridge);
+        page.initPage();
+        bridge.emit(GUEST_CHANNEL, guestJson());
+    }
+
+    /**
+     * Takes the guest out of this host; the host stays. The guest is {@link #removed()}, as a screen that was replaced.
+     */
+    public void dismissGuest() {
+        GraphenePageScreen leaving = guest;
+        if (leaving == null) {
+            return;
+        }
+
+        guest = null;
+        leaving.removed();
+        if (webView != null && minecraft.screen == this) {
+            webView.bridge().emit(GUEST_CHANNEL, guestJson());
+        }
+    }
+
+    private String guestJson() {
+        JsonObject json = new JsonObject();
+        json.addProperty("id", guest == null ? 0 : guest.guestId);
+        if (guest != null) {
+            json.addProperty("url", guest.url);
+            json.addProperty("title", guest.getTitle().getString());
+        }
+
+        return json.toString();
+    }
+
+    private void onGuestLeft(String payload) {
+        minecraft.execute(() -> {
+            try {
+                JsonObject left = JsonParser.parseString(payload).getAsJsonObject();
+                if (guest != null && left.get("id").getAsInt() == guest.guestId) {
+                    dismissGuest();
+                }
+            } catch (RuntimeException ignored) {
+                // Not a message a host's page sends; the guest stays.
+            }
+        });
     }
 
     private void completeHandoff(Screen next) {
@@ -170,6 +312,12 @@ public class GraphenePageScreen extends Screen {
         crashRecoveryArmed = true;
         GrapheneBridge bridge = view.bridge();
         track(bridge.onEvent(ESCAPE_CHANNEL, (channel, payload) -> escapeMode = EscapeMode.parse(payload, escapeMode)));
+        track(bridge.onRequest(GUEST_CHANNEL, (channel, payload) -> {
+            CompletableFuture<String> answer = new CompletableFuture<>();
+            minecraft.execute(() -> answer.complete(guestJson()));
+            return answer;
+        }));
+        track(bridge.onEvent(GUEST_LEAVE_CHANNEL, (channel, payload) -> onGuestLeft(payload)));
         if (initPayload != null) {
             track(bridge.onReady(() -> bridge.emit(INIT_CHANNEL, initPayload)));
             track(bridge.onRequest(INIT_CHANNEL, (channel, payload) -> CompletableFuture.completedFuture(initPayload)));
@@ -220,7 +368,7 @@ public class GraphenePageScreen extends Screen {
     }
 
     /**
-     * The page's web view, or {@code null} before {@link #init()} and after the page closed.
+     * The page's web view, or {@code null} before {@link #init()} and after the page closed. A guest's is its host's.
      */
     public GrapheneWebViewWidget webView() {
         return webView;
@@ -271,8 +419,20 @@ public class GraphenePageScreen extends Screen {
         return pauses;
     }
 
+    /**
+     * Closes the page. A guest closes the window it stands in, as the player sees only one; a host that wants to show
+     * something else in its place calls {@link #dismissGuest()}.
+     */
     @Override
     public void onClose() {
+        if (host != null) {
+            if (minecraft.screen == host) {
+                host.onClose();
+            }
+
+            return;
+        }
+
         minecraft.setScreen(parent);
     }
 
@@ -282,6 +442,10 @@ public class GraphenePageScreen extends Screen {
         GraphenePageHandoff handoff = pendingHandoff;
         if (handoff != null) {
             handoff.poll();
+        }
+
+        if (guest != null) {
+            guest.tick();
         }
     }
 
@@ -310,6 +474,25 @@ public class GraphenePageScreen extends Screen {
 
     @Override
     public void removed() {
+        if (host != null) {
+            GraphenePageScreen left = host;
+            host = null;
+            releaseSubscriptions();
+            webView = null;
+            if (left.guest == this) {
+                left.guest = null;
+            }
+
+            super.removed();
+            return;
+        }
+
+        if (guest != null) {
+            GraphenePageScreen leaving = guest;
+            guest = null;
+            leaving.removed();
+        }
+
         GraphenePageHandoff handoff = pendingHandoff;
         pendingHandoff = null;
         if (handoff != null) {

@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import tytoo.grapheneui.api.screen.GraphenePageScreen;
 import tytoo.grapheneui.internal.screen.GrapheneScreenBridge;
 
 @Mixin(Minecraft.class)
@@ -19,8 +20,13 @@ public abstract class MinecraftScreenOpenMixin {
     @Shadow
     public ClientLevel level;
 
-    @Inject(method = "setScreen", at = @At("HEAD"))
-    private void grapheneui$rememberOpenedOverWorld(Screen nextScreen, CallbackInfo callbackInfo) {
+    @Inject(method = "setScreen", at = @At("HEAD"), cancellable = true)
+    private void grapheneui$enterHostOrRememberOpenedOverWorld(Screen nextScreen, CallbackInfo callbackInfo) {
+        if (GraphenePageScreen.enterHost((Minecraft) (Object) this, nextScreen)) {
+            callbackInfo.cancel();
+            return;
+        }
+
         if (screen == null && level != null && nextScreen instanceof GrapheneScreenBridge screenBridge) {
             screenBridge.graphene$markOpenedOverWorld();
         }
