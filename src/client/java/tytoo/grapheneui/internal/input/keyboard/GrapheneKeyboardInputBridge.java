@@ -165,10 +165,13 @@ public final class GrapheneKeyboardInputBridge {
                 modifiers
         );
         char rawEventCharacter = platformStrategy.getRawEventCharacter(keyCode, rawEventUnmodifiedCharacter, modifiers);
+        int layoutKeyCode = platformStrategy.resolveLayoutKeyCode(keyCode, resolvedScanCode);
         return new CefKeyEvent(
                 platformStrategy.getRawEventType(pressed, keyCode, rawEventCharacter),
                 GrapheneKeyboardSharedUtil.toCefKeyboardModifiers(modifiers, keyCode, numLockEnabled),
-                GrapheneKeyboardSharedUtil.resolveDomKeyCode(keyCode, normalizedCharacter, numLockEnabled),
+                layoutKeyCode != 0
+                        ? layoutKeyCode
+                        : GrapheneKeyboardSharedUtil.resolveDomKeyCode(keyCode, normalizedCharacter, numLockEnabled),
                 platformStrategy.getNativeKeyCode(keyCode, resolvedScanCode, normalizedCharacter, pressed),
                 platformStrategy.isSystemKey(modifiers),
                 rawEventCharacter,

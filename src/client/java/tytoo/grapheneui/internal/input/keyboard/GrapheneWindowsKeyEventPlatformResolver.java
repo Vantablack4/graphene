@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntUnaryOperator;
 
 final class GrapheneWindowsKeyEventPlatformResolver implements GrapheneKeyEventPlatformResolver {
     private static final int[][] GLFW_SCAN_CODE_PREFERRED_KEYS = {
@@ -62,6 +63,16 @@ final class GrapheneWindowsKeyEventPlatformResolver implements GrapheneKeyEventP
     private static final Map<Integer, Integer> REMAPPED_WINDOWS_SCAN_CODE_BY_KEY = createByFirstColumn(REMAPPED_WINDOWS_SCAN_CODES);
     private static final Set<Integer> WINDOWS_EXTENDED_KEY_SET = createSetByFirstColumn(WINDOWS_EXTENDED_KEYS);
 
+    private final IntUnaryOperator layoutKeyCodeByScanCode;
+
+    GrapheneWindowsKeyEventPlatformResolver() {
+        this(GrapheneWindowsKeyboardLayout::virtualKey);
+    }
+
+    GrapheneWindowsKeyEventPlatformResolver(IntUnaryOperator layoutKeyCodeByScanCode) {
+        this.layoutKeyCodeByScanCode = layoutKeyCodeByScanCode;
+    }
+
     private static boolean isGlfwScanCodePreferredKey(int keyCode) {
         return GLFW_SCAN_CODE_PREFERRED_KEY_SET.contains(keyCode);
     }
@@ -107,6 +118,23 @@ final class GrapheneWindowsKeyEventPlatformResolver implements GrapheneKeyEventP
         }
 
         return scanCode;
+    }
+
+    /**
+     * GLFW names a key after its place on a US keyboard, but Windows virtual keys follow the layout: on a Turkish Q
+     * keyboard GLFW's "=" key is VK_OEM_MINUS. Chromium turns the virtual key back into {@code KeyboardEvent.key} with
+     * the layout, so one taken from the US place reached a page as another key, or as "Unidentified".
+     */
+    @Override
+    public int resolveLayoutKeyCode(int keyCode, int scanCode) {
+        boolean typesCharacter = keyCode >= GLFW.GLFW_KEY_SPACE && keyCode <= GLFW.GLFW_KEY_WORLD_2;
+        if (!typesCharacter) {
+            return 0;
+        }
+
+        // a key pressed by code (a test, a macro) comes without a scan code
+        int layoutScanCode = scanCode > 0 ? scanCode : GLFW.glfwGetKeyScancode(keyCode);
+        return layoutScanCode > 0 ? layoutKeyCodeByScanCode.applyAsInt(layoutScanCode) : 0;
     }
 
     @Override
