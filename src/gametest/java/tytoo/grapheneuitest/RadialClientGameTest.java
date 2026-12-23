@@ -335,7 +335,19 @@ public final class RadialClientGameTest implements FabricClientGameTest {
             client.gui.setScreen(screen);
         });
         context.waitForScreen(RadialScreen.class);
+        centreCursor(context);
         context.waitTicks(2);
+    }
+
+    /**
+     * Where Minecraft puts the cursor when a screen opens over the world. GameTests may not move the real cursor, and
+     * Minecraft reads its place from the desktop after opening a screen, so a test says it. It counts as no movement.
+     */
+    private static void centreCursor(ClientGameTestContext context) {
+        context.runOnClient(client -> client.mouseHandler.setIgnoreFirstMove());
+        context.getInput().setCursorPos(
+                context.computeOnClient(client -> client.getWindow().getScreenWidth()) / 2.0D,
+                context.computeOnClient(client -> client.getWindow().getScreenHeight()) / 2.0D);
     }
 
     /** Puts the cursor in the middle of a slot's tile. */

@@ -14,6 +14,7 @@
     "MouseHandlerAccessor",
     "ScreenMixin",
     "SubtitleOverlayAccessor",
+    "ToastInstanceAccessor",
     "ToastManagerAccessor",
     "WindowMixin"
   ],

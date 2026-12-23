@@ -4,11 +4,11 @@ import net.minecraft.client.gui.components.toasts.ToastManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-import java.util.BitSet;
+import java.util.List;
 
-/** Which of the pop-up notices' places are taken. */
+/** The pop-up notices on screen; each is a {@link ToastInstanceAccessor}. */
 @Mixin(ToastManager.class)
 public interface ToastManagerAccessor {
-    @Accessor("occupiedSlots")
-    BitSet graphene$occupiedSlots();
+    @Accessor("visibleToasts")
+    List<?> graphene$visibleToasts();
 }

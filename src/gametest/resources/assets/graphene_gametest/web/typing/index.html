@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Typing</title>
+<style>
+  html, body { width: 100%; height: 100%; margin: 0; background: #1b1518; overflow: hidden; }
+  #text { position: fixed; inset: 0 0 50% 0; width: 100%; height: 50%; box-sizing: border-box; }
+  #pad { position: fixed; inset: 50% 0 0 0; background: #33262d; outline: none; }
+</style>
+</head>
+<body>
+<textarea id="text"></textarea>
+<div id="pad" tabindex="0"></div>
+<script>
+  // The upper half is a text field that does what a field does; the lower half only says what reaches it.
+  (function connect() {
+    const bridge = globalThis.grapheneBridge;
+    if (!bridge) {
+      setTimeout(connect, 4);
+      return;
+    }
+    const text = document.getElementById("text");
+    const pad = document.getElementById("pad");
+    const events = [];
+    const report = () => bridge.emit("test:typing", {
+      events,
+      value: text.value,
+      active: document.activeElement === text ? "text" : document.activeElement === pad ? "pad" : ""
+    });
+    const held = (event) => (event.ctrlKey ? " ctrl" : "") + (event.shiftKey ? " shift" : "") + (event.altKey ? " alt" : "")
+      + (event.metaKey ? " meta" : "");
+    for (const type of ["keydown", "keyup"]) {
+      pad.addEventListener(type, (event) => {
+        event.preventDefault();
+        events.push(type + " " + event.keyCode + " " + event.key + held(event));
+        report();
+      });
+    }
+    for (const type of ["mousedown", "mouseup"]) {
+      pad.addEventListener(type, (event) => {
+        events.push(type + " " + event.button);
+        report();
+      });
+    }
+    for (const type of ["copy", "cut", "paste"]) {
+      text.addEventListener(type, () => {
+        events.push(type + " " + text.value.slice(text.selectionStart, text.selectionEnd));
+        report();
+      });
+    }
+    document.addEventListener("contextmenu", (event) => event.preventDefault());
+    text.addEventListener("input", report);
+    text.addEventListener("focus", report);
+    pad.addEventListener("focus", report);
+    bridge.onReady(report);
+    report();
+  })();
+</script>
+</body>
+</html>

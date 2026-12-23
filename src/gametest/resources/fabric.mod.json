@@ -16,6 +16,8 @@
       "tytoo.grapheneuitest.PremultipliedAlphaClientGameTest",
       "tytoo.grapheneuitest.PixelTextClientGameTest",
       "tytoo.grapheneuitest.PixelExactClientGameTest",
+      "tytoo.grapheneuitest.TypingClientGameTest",
+      "tytoo.grapheneuitest.WorldSurfaceClientGameTest",
       "tytoo.grapheneuitest.RadialClientGameTest"
     ]
   },

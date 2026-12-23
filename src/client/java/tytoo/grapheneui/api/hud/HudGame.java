@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.numbers.NumberFormat;
@@ -20,9 +21,9 @@ import tytoo.grapheneui.internal.mixin.BossHealthOverlayAccessor;
 import tytoo.grapheneui.internal.mixin.ChatComponentAccessor;
 import tytoo.grapheneui.internal.mixin.GuiHudAccessor;
 import tytoo.grapheneui.internal.mixin.SubtitleOverlayAccessor;
+import tytoo.grapheneui.internal.mixin.ToastInstanceAccessor;
 import tytoo.grapheneui.internal.mixin.ToastManagerAccessor;
 
-import java.util.BitSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -49,8 +50,6 @@ final class HudGame {
     private static final int BOSS_TOP = 3;
     private static final int BOSS_STEP = 19;
     private static final int BOSS_HALF = 91;
-    private static final int TOAST_WIDTH = 160;
-    private static final int TOAST_HEIGHT = 32;
     private static final int SUBTITLE_WIDTH = 120;
     private static final int SUBTITLE_FOOT = 30;
     private static final int SCORES = 15;
@@ -101,9 +100,11 @@ final class HudGame {
     }
 
     private static void toasts(Minecraft client, int width, Sink areas) {
-        BitSet taken = ((ToastManagerAccessor) client.gui.toastManager()).graphene$occupiedSlots();
-        for (int slot = taken.nextSetBit(0); slot >= 0; slot = taken.nextSetBit(slot + 1)) {
-            areas.add(width - TOAST_WIDTH, slot * TOAST_HEIGHT, TOAST_WIDTH, TOAST_HEIGHT);
+        for (Object shown : ((ToastManagerAccessor) client.gui.toastManager()).graphene$visibleToasts()) {
+            ToastInstanceAccessor notice = (ToastInstanceAccessor) shown;
+            int wide = notice.graphene$toast().width();
+            areas.add(width - wide, notice.graphene$firstSlot() * Toast.SLOT_HEIGHT, wide,
+                    notice.graphene$slotCount() * Toast.SLOT_HEIGHT);
         }
     }
 

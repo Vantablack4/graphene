@@ -23,6 +23,7 @@ import tytoo.grapheneui.internal.browser.GrapheneBrowserSurfaceManager;
 import tytoo.grapheneui.internal.cef.startup.GrapheneCefStartupProgressHandler;
 import tytoo.grapheneui.internal.cef.startup.GrapheneNativeDownloadState;
 import tytoo.grapheneui.internal.cef.startup.GrapheneNativeDownloadToast;
+import tytoo.grapheneui.internal.core.GrapheneProcessExit;
 import tytoo.grapheneui.internal.event.GrapheneLoadEventBus;
 import tytoo.grapheneui.internal.http.GrapheneHttpServerRuntime;
 import tytoo.grapheneui.internal.logging.GrapheneDebugLogger;
@@ -511,6 +512,7 @@ public final class GrapheneCefRuntime implements GrapheneRuntime {
             return;
         }
 
+        ClientLifecycleEvents.CLIENT_STOPPING.register(ignoredClient -> GrapheneProcessExit.afterGameThread());
         ClientLifecycleEvents.CLIENT_STOPPING.register(ignoredClient -> shutdown());
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdownFromHook, "graphene-cef-shutdown"));
         shutdownHookRegistered = true;

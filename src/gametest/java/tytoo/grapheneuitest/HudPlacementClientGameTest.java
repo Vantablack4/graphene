@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.network.chat.Component;
 import tytoo.grapheneui.api.hud.HudArea;
@@ -15,6 +16,8 @@ import tytoo.grapheneui.api.hud.HudPrompt;
 import tytoo.grapheneui.api.hud.HudRows;
 import tytoo.grapheneui.api.hud.HudShown;
 import tytoo.grapheneui.api.hud.HudSpot;
+import tytoo.grapheneui.internal.mixin.ToastInstanceAccessor;
+import tytoo.grapheneui.internal.mixin.ToastManagerAccessor;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -143,6 +146,7 @@ public final class HudPlacementClientGameTest implements FabricClientGameTest {
                 new HudArea(wide - 25, 1, 25, 24), new HudArea(wide - 25, 27, 25, 24),
                 new HudArea(wide / 2 - 91, 12, 182, 5),
                 new HudArea(wide - 60, tall / 2 - 64, 60, 90)));
+        if (wide >= ROOM_FOR_ALL) game.addAll(context.computeOnClient(client -> notices(client, wide)));
         List<HudShown> shown = context.computeOnClient(client -> HudFrame.onScreen());
         for (int i = 0; i < shown.size(); i++) {
             HudArea area = shown.get(i).area();
@@ -157,6 +161,18 @@ public final class HudPlacementClientGameTest implements FabricClientGameTest {
                 }
             }
         }
+    }
+
+    /** The pop-up notices with the width the game draws them at. */
+    private static List<HudArea> notices(Minecraft client, int wide) {
+        List<HudArea> notices = new ArrayList<>();
+        for (Object shown : ((ToastManagerAccessor) client.gui.toastManager()).graphene$visibleToasts()) {
+            ToastInstanceAccessor notice = (ToastInstanceAccessor) shown;
+            int width = notice.graphene$toast().width();
+            notices.add(new HudArea(wide - width, notice.graphene$firstSlot() * 32, width, notice.graphene$toast().height()));
+        }
+        if (notices.isEmpty()) throw new AssertionError("no pop-up notice is on screen");
+        return notices;
     }
 
     private static void shot(ClientGameTestContext context, Path output, String name) {
