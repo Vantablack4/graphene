@@ -1,10 +1,10 @@
 package tytoo.grapheneui.internal.browser;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.resources.Identifier;
 import tytoo.grapheneui.api.GrapheneCore;
 import tytoo.grapheneui.internal.mc.McClient;
@@ -44,7 +44,7 @@ final class GrapheneBrowserGpuTexture implements AutoCloseable {
         texture = RenderSystem.getDevice().createTexture(
                 () -> label,
                 GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                TextureFormat.RGBA8,
+                GpuFormat.RGBA8_UNORM,
                 width,
                 height,
                 1,

@@ -1,8 +1,11 @@
 package tytoo.grapheneui.internal.nativeui;
 
 import com.google.gson.JsonObject;
+import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartNames;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
@@ -17,9 +20,9 @@ import java.util.UUID;
 final class GrapheneVanillaSkinSlotRenderer implements GrapheneNativeSlotRenderer {
     private static final int MODEL_CACHE_LIMIT = 64;
 
-    private final Map<ModelKey, PlayerModel> models = new LinkedHashMap<>(16, 0.75F, true) {
+    private final Map<ModelKey, Model.Simple> models = new LinkedHashMap<>(16, 0.75F, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<ModelKey, PlayerModel> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<ModelKey, Model.Simple> eldest) {
             return size() > MODEL_CACHE_LIMIT;
         }
     };
@@ -39,7 +42,7 @@ final class GrapheneVanillaSkinSlotRenderer implements GrapheneNativeSlotRendere
         }
 
         boolean slim = isSlim(payload, skin);
-        PlayerModel model = playerModel(context.slotId(), slim);
+        Model.Simple model = playerModel(context.slotId(), slim);
         GrapheneNativeSlotScreenRect bounds = context.bounds();
         JsonObject renderOptions = context.renderOptions();
         boolean contain = "contain".equalsIgnoreCase(GrapheneNativeSlotJson.stringValue(renderOptions, null, "fit"));
@@ -67,9 +70,10 @@ final class GrapheneVanillaSkinSlotRenderer implements GrapheneNativeSlotRendere
                 -60.0F,
                 60.0F
         );
-        model.head.resetPose();
-        model.head.xRot = (float) Math.toRadians(headRotationX);
-        model.head.yRot = (float) Math.toRadians(headRotationY);
+        ModelPart head = model.root().getChild(PartNames.HEAD);
+        head.resetPose();
+        head.xRot = (float) Math.toRadians(headRotationX);
+        head.yRot = (float) Math.toRadians(headRotationY);
 
         Identifier finalTexture = texture;
         context.withScissor(() -> context.graphics().skin(
@@ -100,12 +104,12 @@ final class GrapheneVanillaSkinSlotRenderer implements GrapheneNativeSlotRendere
         return skin.model() == PlayerModelType.SLIM;
     }
 
-    private PlayerModel playerModel(String slotId, boolean slim) {
+    private Model.Simple playerModel(String slotId, boolean slim) {
         return models.computeIfAbsent(
                 new ModelKey(slotId, slim),
-                ignored -> new PlayerModel(
+                ignored -> new Model.Simple(
                         McClient.mc().getEntityModels().bakeLayer(slim ? ModelLayers.PLAYER_SLIM : ModelLayers.PLAYER),
-                        slim
+                        RenderTypes::entityTranslucent
                 )
         );
     }

@@ -1,5 +1,6 @@
 package tytoo.grapheneui.internal.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.AbstractContainerEventHandler;
@@ -63,7 +64,7 @@ public abstract class ScreenMixin extends AbstractContainerEventHandler implemen
     @Override
     public boolean mouseReleased(MouseButtonEvent mouseButtonEvent) {
         GuiEventListener focused = this.getFocused();
-        if (mouseButtonEvent.button() == 0 && this.isDragging()) {
+        if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT && this.isDragging()) {
             this.setDragging(false);
             if (focused != null && focused != this) {
                 return focused.mouseReleased(mouseButtonEvent);
@@ -86,7 +87,7 @@ public abstract class ScreenMixin extends AbstractContainerEventHandler implemen
     }
 
     @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
-    private void grapheneui$onExtractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo callbackInfo) {
+    private void grapheneui$onExtractBackground(GuiGraphicsExtractor graphics, CallbackInfo callbackInfo) {
         if (grapheneui$openHeld) {
             if (GrapheneScreenOpenHold.holdsBackground(System.nanoTime() - grapheneui$openedAtNanos, grapheneui$webViewWidgets)) {
                 callbackInfo.cancel();

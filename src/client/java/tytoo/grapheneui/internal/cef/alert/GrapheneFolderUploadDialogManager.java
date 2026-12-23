@@ -3,7 +3,6 @@ package tytoo.grapheneui.internal.cef.alert;
 import net.minecraft.client.gui.screens.Screen;
 import org.cef.browser.CefBrowser;
 import org.cef.callback.CefFileDialogCallback;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tytoo.grapheneui.internal.logging.GrapheneDebugLogger;
@@ -17,27 +16,41 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.CompletionException;
 
 public final class GrapheneFolderUploadDialogManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(GrapheneFolderUploadDialogManager.class);
     private static final GrapheneDebugLogger DEBUG_LOGGER = GrapheneDebugLogger.of(GrapheneFolderUploadDialogManager.class);
-    private static final ExecutorService DIALOG_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "graphene-folder-upload-dialog");
-        thread.setDaemon(true);
-        return thread;
-    });
 
     private final Object lock = new Object();
     private final Deque<GrapheneFolderUploadDialogRequest> pendingDialogs = new ArrayDeque<>();
     private boolean dialogVisible;
 
-    private static Path selectFolder(GrapheneFolderUploadDialogRequest request) {
+    private static CompletableFuture<Path> selectFolder(GrapheneFolderUploadDialogRequest request) {
         DEBUG_LOGGER.debug("Opening folder chooser title={}", request.title());
 
-        Path selectedFolder = openNativeDirectoryChooser(request.title(), request.defaultFilePath());
-        if (selectedFolder == null) {
+        String title = request.title();
+        String normalizedTitle = (title == null || title.isBlank()) ? "Select Folder" : title;
+        String normalizedDefaultPath = normalizeDefaultDirectory(request.defaultFilePath());
+        return GrapheneNativeFolderChooser.choose(normalizedTitle, normalizedDefaultPath)
+                .exceptionally(throwable -> {
+                    Throwable cause = throwable instanceof CompletionException ? throwable.getCause() : throwable;
+                    LOGGER.error("Failed to open native folder chooser", cause);
+                    return null;
+                })
+                .thenApply(GrapheneFolderUploadDialogManager::toDirectory);
+    }
+
+    static Path toDirectory(String selectedPath) {
+        if (selectedPath == null || selectedPath.isBlank()) {
+            return null;
+        }
+
+        Path selectedFolder;
+        try {
+            selectedFolder = Path.of(selectedPath).toAbsolutePath().normalize();
+        } catch (InvalidPathException exception) {
+            LOGGER.warn("Folder chooser returned invalid path: {}", exception.getInput());
             return null;
         }
 
@@ -47,25 +60,6 @@ public final class GrapheneFolderUploadDialogManager {
         }
 
         return selectedFolder;
-    }
-
-    private static Path openNativeDirectoryChooser(String title, String defaultFilePath) {
-        String normalizedTitle = (title == null || title.isBlank()) ? "Select Folder" : title;
-        String normalizedDefaultPath = normalizeDefaultDirectory(defaultFilePath);
-        try {
-            String selectedPath = TinyFileDialogs.tinyfd_selectFolderDialog(normalizedTitle, normalizedDefaultPath);
-            if (selectedPath == null || selectedPath.isBlank()) {
-                return null;
-            }
-
-            return Path.of(selectedPath).toAbsolutePath().normalize();
-        } catch (InvalidPathException exception) {
-            LOGGER.warn("Folder chooser returned invalid path: {}", exception.getInput());
-            return null;
-        } catch (RuntimeException | UnsatisfiedLinkError exception) {
-            LOGGER.error("Failed to open native folder chooser", exception);
-            return null;
-        }
     }
 
     private static String normalizeDefaultDirectory(String defaultFilePath) {
@@ -142,8 +136,7 @@ public final class GrapheneFolderUploadDialogManager {
             }
         }
 
-        CompletableFuture
-                .supplyAsync(() -> selectFolder(request), DIALOG_EXECUTOR)
+        selectFolder(request)
                 .whenComplete((selectedFolder, throwable) -> {
                     if (throwable != null) {
                         LOGGER.error("Failed to process folder upload chooser", throwable);

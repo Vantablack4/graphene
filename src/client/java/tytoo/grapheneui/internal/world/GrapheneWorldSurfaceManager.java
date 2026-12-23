@@ -1,8 +1,9 @@
 package tytoo.grapheneui.internal.world;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -11,7 +12,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3fc;
-import org.lwjgl.glfw.GLFW;
 import tytoo.grapheneui.api.GrapheneHandle;
 import tytoo.grapheneui.api.world.GrapheneWorldSurface;
 import tytoo.grapheneui.api.world.GrapheneWorldSurfaceConfig;
@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class GrapheneWorldSurfaceManager {
-    private static final int WORLD_SURFACE_BROWSER_BUTTON = GLFW.GLFW_MOUSE_BUTTON_LEFT;
+    private static final int WORLD_SURFACE_BROWSER_BUTTON = InputConstants.MOUSE_BUTTON_LEFT;
     private static final int RENDER_CANDIDATE_REFRESH_TICKS = 5;
     private static final int INTERACTION_CANDIDATE_REFRESH_TICKS = 2;
     private static final double CANDIDATE_REFRESH_DISTANCE_SQUARED = 1.0D;
@@ -107,7 +107,7 @@ public final class GrapheneWorldSurfaceManager {
         if (primaryUsePressed) {
             return true;
         }
-        if (client == null || client.level == null || client.player == null || client.screen != null) {
+        if (client == null || client.level == null || client.player == null || client.gui.screen() != null) {
             return false;
         }
         if (client.options == null || !client.options.keyUse.isDown()) {
@@ -169,10 +169,10 @@ public final class GrapheneWorldSurfaceManager {
         }
     }
 
-    private static void collectSubmits(LevelRenderContext context) {
+    private static void collectSubmits(LevelSubmitContext context) {
         Minecraft client = McClient.mc();
         ClientLevel level = client.level;
-        Camera camera = context.gameRenderer().getMainCamera();
+        Camera camera = context.gameRenderer().mainCamera();
         if (level == null || camera == null || !camera.isInitialized()) {
             return;
         }
@@ -230,11 +230,11 @@ public final class GrapheneWorldSurfaceManager {
     }
 
     private static boolean isWorldPointerAvailable(Minecraft client) {
-        return client != null && client.options != null && client.level != null && client.player != null && client.screen == null;
+        return client != null && client.options != null && client.level != null && client.player != null && client.gui.screen() == null;
     }
 
     private static Optional<GrapheneWorldSurfacePick> pickNearestForInteractionFromCamera(Minecraft client) {
-        Camera camera = client.gameRenderer.getMainCamera();
+        Camera camera = client.gameRenderer.mainCamera();
         if (camera == null || !camera.isInitialized()) {
             return Optional.empty();
         }
@@ -264,7 +264,7 @@ public final class GrapheneWorldSurfaceManager {
             return Optional.empty();
         }
 
-        Camera camera = client.gameRenderer.getMainCamera();
+        Camera camera = client.gameRenderer.mainCamera();
         if (camera == null || !camera.isInitialized()) {
             return Optional.empty();
         }

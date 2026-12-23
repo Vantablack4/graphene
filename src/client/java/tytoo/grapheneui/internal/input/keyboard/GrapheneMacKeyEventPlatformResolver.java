@@ -1,6 +1,7 @@
 package tytoo.grapheneui.internal.input.keyboard;
 
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
+import org.lwjgl.sdl.SDLScancode;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -18,23 +19,23 @@ final class GrapheneMacKeyEventPlatformResolver implements GrapheneKeyEventPlatf
     private static final char MAC_PAGE_DOWN = '\uF72D';
 
     private static final int[][] RAW_KEY_CHARACTER_OVERRIDES = {
-            {GLFW.GLFW_KEY_BACKSPACE, 0x7F},
-            {GLFW.GLFW_KEY_LEFT, MAC_LEFT_ARROW},
-            {GLFW.GLFW_KEY_RIGHT, MAC_RIGHT_ARROW},
-            {GLFW.GLFW_KEY_UP, MAC_UP_ARROW},
-            {GLFW.GLFW_KEY_DOWN, MAC_DOWN_ARROW},
-            {GLFW.GLFW_KEY_INSERT, MAC_INSERT},
-            {GLFW.GLFW_KEY_DELETE, MAC_FORWARD_DELETE},
-            {GLFW.GLFW_KEY_HOME, MAC_HOME},
-            {GLFW.GLFW_KEY_END, MAC_END},
-            {GLFW.GLFW_KEY_PAGE_UP, MAC_PAGE_UP},
-            {GLFW.GLFW_KEY_PAGE_DOWN, MAC_PAGE_DOWN}
+            {SDLScancode.SDL_SCANCODE_BACKSPACE, 0x7F},
+            {SDLScancode.SDL_SCANCODE_LEFT, MAC_LEFT_ARROW},
+            {SDLScancode.SDL_SCANCODE_RIGHT, MAC_RIGHT_ARROW},
+            {SDLScancode.SDL_SCANCODE_UP, MAC_UP_ARROW},
+            {SDLScancode.SDL_SCANCODE_DOWN, MAC_DOWN_ARROW},
+            {SDLScancode.SDL_SCANCODE_INSERT, MAC_INSERT},
+            {SDLScancode.SDL_SCANCODE_DELETE, MAC_FORWARD_DELETE},
+            {SDLScancode.SDL_SCANCODE_HOME, MAC_HOME},
+            {SDLScancode.SDL_SCANCODE_END, MAC_END},
+            {SDLScancode.SDL_SCANCODE_PAGEUP, MAC_PAGE_UP},
+            {SDLScancode.SDL_SCANCODE_PAGEDOWN, MAC_PAGE_DOWN}
     };
     private static final Map<Integer, Integer> RAW_KEY_CHARACTER_OVERRIDES_BY_KEY = createByFirstColumn(RAW_KEY_CHARACTER_OVERRIDES);
     private static final int[][] CONTROL_CHARACTER_OVERRIDES = {
-            {GLFW.GLFW_KEY_LEFT_BRACKET, 27},
-            {GLFW.GLFW_KEY_BACKSLASH, 28},
-            {GLFW.GLFW_KEY_RIGHT_BRACKET, 29}
+            {SDLScancode.SDL_SCANCODE_LEFTBRACKET, 27},
+            {SDLScancode.SDL_SCANCODE_BACKSLASH, 28},
+            {SDLScancode.SDL_SCANCODE_RIGHTBRACKET, 29}
     };
     private static final Map<Integer, Integer> CONTROL_CHARACTER_OVERRIDES_BY_KEY = createByFirstColumn(CONTROL_CHARACTER_OVERRIDES);
 
@@ -43,8 +44,8 @@ final class GrapheneMacKeyEventPlatformResolver implements GrapheneKeyEventPlatf
     }
 
     private static char getControlCharacter(int keyCode) {
-        if (keyCode >= GLFW.GLFW_KEY_A && keyCode <= GLFW.GLFW_KEY_Z) {
-            return (char) (keyCode - GLFW.GLFW_KEY_A + 1);
+        if (keyCode >= SDLScancode.SDL_SCANCODE_A && keyCode <= SDLScancode.SDL_SCANCODE_Z) {
+            return (char) (keyCode - SDLScancode.SDL_SCANCODE_A + 1);
         }
 
         Integer mappedCharacter = CONTROL_CHARACTER_OVERRIDES_BY_KEY.get(keyCode);
@@ -65,6 +66,11 @@ final class GrapheneMacKeyEventPlatformResolver implements GrapheneKeyEventPlatf
     }
 
     @Override
+    public int resolveScanCode(int keyCode) {
+        return GrapheneKeyboardMappings.macNativeFromKey(keyCode);
+    }
+
+    @Override
     public char resolveRawKeyCharacter(int keyCode, char layoutCharacter) {
         Integer mappedCharacter = RAW_KEY_CHARACTER_OVERRIDES_BY_KEY.get(keyCode);
         if (mappedCharacter == null) {
@@ -81,7 +87,7 @@ final class GrapheneMacKeyEventPlatformResolver implements GrapheneKeyEventPlatf
 
     @Override
     public char getRawEventCharacter(int keyCode, char unmodifiedCharacter, int modifiers) {
-        if (hasModifier(modifiers, GLFW.GLFW_MOD_CONTROL)) {
+        if (hasModifier(modifiers, InputConstants.MOD_CONTROL)) {
             char controlCharacter = getControlCharacter(keyCode);
             if (controlCharacter != 0) {
                 return controlCharacter;
@@ -93,13 +99,13 @@ final class GrapheneMacKeyEventPlatformResolver implements GrapheneKeyEventPlatf
 
     @Override
     public boolean isSystemKey(int modifiers) {
-        return (modifiers & GLFW.GLFW_MOD_SUPER) != 0;
+        return (modifiers & InputConstants.MOD_SUPER) != 0;
     }
 
     @Override
     public int getNativeKeyCode(int keyCode, int scanCode, char character, boolean pressed) {
-        if (GrapheneKeyboardMappings.hasMacNativeFromGlfw(keyCode)) {
-            return GrapheneKeyboardMappings.macNativeFromGlfw(keyCode);
+        if (GrapheneKeyboardMappings.hasMacNativeFromKey(keyCode)) {
+            return GrapheneKeyboardMappings.macNativeFromKey(keyCode);
         }
 
         char normalizedCharacter = GrapheneKeyboardSharedUtil.normalizeTypedCharacter(character);

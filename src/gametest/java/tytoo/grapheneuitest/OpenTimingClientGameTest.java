@@ -116,7 +116,7 @@ public final class OpenTimingClientGameTest implements FabricClientGameTest {
         });
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
-            world.getClientLevel().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             context.waitTicks(TICKS_BETWEEN_OPENS);
             report.add("memory before first open:");
             report.addAll(processMemory());
@@ -174,7 +174,7 @@ public final class OpenTimingClientGameTest implements FabricClientGameTest {
             client.getFramerateLimitTracker().onInputReceived();
             start[1] = System.currentTimeMillis();
             start[0] = System.nanoTime();
-            client.setScreen(new OpenTimingScreen(page, CARD_JSON));
+            client.gui.setScreen(new OpenTimingScreen(page, CARD_JSON));
             setScreenEnd[0] = System.nanoTime();
         });
 
@@ -248,7 +248,7 @@ public final class OpenTimingClientGameTest implements FabricClientGameTest {
         long[] start = new long[1];
         context.runOnClient(client -> {
             start[0] = System.nanoTime();
-            client.setScreen(new OpenTimingScreen(page, CARD_JSON));
+            client.gui.setScreen(new OpenTimingScreen(page, CARD_JSON));
         });
         for (int tick = 0; tick < 4 && firstMarkFor("background.first") == null; tick++) {
             context.waitTick();
@@ -283,7 +283,7 @@ public final class OpenTimingClientGameTest implements FabricClientGameTest {
             String[] last = new String[1];
             try {
                 context.waitFor(client -> {
-                    if (!(client.screen instanceof OpenTimingScreen screen) || screen.lastLayoutJson() == null) {
+                    if (!(client.gui.screen() instanceof OpenTimingScreen screen) || screen.lastLayoutJson() == null) {
                         return false;
                     }
 
@@ -317,7 +317,7 @@ public final class OpenTimingClientGameTest implements FabricClientGameTest {
 
     private JsonObject pageTiming(ClientGameTestContext context) {
         CompletableFuture<String> future = context.computeOnClient(client -> {
-            if (!(client.screen instanceof OpenTimingScreen screen) || !screen.webView().bridge().isReady()) {
+            if (!(client.gui.screen() instanceof OpenTimingScreen screen) || !screen.webView().bridge().isReady()) {
                 return null;
             }
 
@@ -344,7 +344,7 @@ public final class OpenTimingClientGameTest implements FabricClientGameTest {
     }
 
     private void captureFrames(ClientGameTestContext context, Path screenshots, String page) {
-        context.runOnClient(client -> client.setScreen(new OpenTimingScreen(page, CARD_JSON)));
+        context.runOnClient(client -> client.gui.setScreen(new OpenTimingScreen(page, CARD_JSON)));
         for (int frame = 0; frame < 6; frame++) {
             context.takeScreenshot(
                     TestScreenshotOptions.of("open-timing-frame-" + frame)

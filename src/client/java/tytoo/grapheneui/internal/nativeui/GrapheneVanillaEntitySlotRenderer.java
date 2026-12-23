@@ -2,8 +2,8 @@ package tytoo.grapheneui.internal.nativeui;
 
 import com.google.gson.JsonObject;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
@@ -13,6 +13,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import tytoo.grapheneui.internal.bundle.GrapheneBundleEntityHandles;
@@ -70,18 +71,7 @@ final class GrapheneVanillaEntitySlotRenderer implements GrapheneNativeSlotRende
             }
 
             if (followMouse && pointerActive && entity instanceof LivingEntity livingEntity) {
-                InventoryScreen.extractEntityInInventoryFollowsMouse(
-                        context.graphics(),
-                        bounds.x(),
-                        bounds.y(),
-                        bounds.right(),
-                        bounds.bottom(),
-                        Math.round(scale),
-                        offsetY,
-                        context.pointerX(),
-                        context.pointerY(),
-                        livingEntity
-                );
+                drawFollowingPointer(context, livingEntity, Math.round(scale), offsetY);
                 return;
             }
 
@@ -95,6 +85,33 @@ final class GrapheneVanillaEntitySlotRenderer implements GrapheneNativeSlotRende
 
             context.graphics().entity(state, scale, translation, rotation, null, bounds.x(), bounds.y(), bounds.right(), bounds.bottom());
         });
+    }
+
+    /**
+     * The entity turns towards the pointer from the slot's middle. The game's own portrait now turns from the entity's
+     * eyes and only follows the real mouse.
+     */
+    private static void drawFollowingPointer(GrapheneNativeSlotRenderContext context, LivingEntity entity, int scale, float offsetY) {
+        GrapheneNativeSlotScreenRect bounds = context.bounds();
+        float turnX = (float) Math.atan(((bounds.x() + bounds.right()) / 2.0F - context.pointerX()) / 40.0F);
+        float turnY = (float) Math.atan(((bounds.y() + bounds.bottom()) / 2.0F - context.pointerY()) / 40.0F);
+        EntityRenderer<? super LivingEntity, ?> renderer = McClient.mc().getEntityRenderDispatcher().getRenderer(entity);
+        EntityRenderState state = renderer.createRenderState(entity, 1.0F);
+        state.shadowPieces.clear();
+        state.outlineColor = EntityRenderState.NO_OUTLINE;
+        if (state instanceof LivingEntityRenderState living) {
+            living.bodyRot = 180.0F + turnX * 20.0F;
+            living.yRot = turnX * 20.0F;
+            living.xRot = living.pose == Pose.FALL_FLYING ? 0.0F : -turnY * 20.0F;
+            living.boundingBoxWidth /= living.scale;
+            living.boundingBoxHeight /= living.scale;
+            living.scale = 1.0F;
+        }
+
+        Quaternionf camera = new Quaternionf().rotateX((float) Math.toRadians(turnY * 20.0F));
+        Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).mul(camera);
+        Vector3f translation = new Vector3f(0.0F, state.boundingBoxHeight / 2.0F + offsetY, 0.0F);
+        context.graphics().entity(state, scale, translation, rotation, camera, bounds.x(), bounds.y(), bounds.right(), bounds.bottom());
     }
 
     /**

@@ -1,7 +1,7 @@
 package tytoo.grapheneui.internal.input.keyboard;
 
 import org.cef.input.CefKeyEvent;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLScancode;
 import tytoo.grapheneui.internal.input.GrapheneInputModifierUtil;
 
 import java.awt.event.KeyEvent;
@@ -35,7 +35,6 @@ public final class GrapheneKeyboardInputBridge {
     }
 
     public void keyTyped(Consumer<CefKeyEvent> keyEventSink, char character, int modifiers) {
-        lockState.ensureLockKeyModifiersEnabled();
         int resolvedModifiers = GrapheneInputModifierUtil.mergeWithCurrentModifiers(modifiers);
 
         char normalizedCharacter = GrapheneKeyboardSharedUtil.normalizeTypedCharacter(character);
@@ -52,7 +51,7 @@ public final class GrapheneKeyboardInputBridge {
         boolean numLockEnabled = lockState.isNumLockEnabled(resolvedModifiers);
 
         CefKeyEvent cefEvent = createCharEvent(
-                GLFW.GLFW_KEY_UNKNOWN,
+                SDLScancode.SDL_SCANCODE_UNKNOWN,
                 normalizedCharacter,
                 charEventModifiers,
                 numLockEnabled
@@ -60,22 +59,25 @@ public final class GrapheneKeyboardInputBridge {
         keyEventSink.accept(cefEvent);
     }
 
+    /**
+     * @param keyCode       the key's SDL scancode, its place on a US keyboard ({@code KeyEvent.key()})
+     * @param layoutKeyCode the SDL keycode the layout gives it ({@code KeyEvent.keycode()}), 0 when unknown
+     */
     public void keyEventByKeyCode(
             Consumer<CefKeyEvent> keyEventSink,
             int keyCode,
-            int scanCode,
+            int layoutKeyCode,
             int modifiers,
             boolean pressed
     ) {
-        lockState.ensureLockKeyModifiersEnabled();
         int resolvedModifiers = GrapheneInputModifierUtil.mergeWithCurrentModifiers(modifiers);
-        if (keyCode == GLFW.GLFW_KEY_RIGHT_ALT) {
+        if (keyCode == SDLScancode.SDL_SCANCODE_RALT) {
             rightAltPressed = pressed;
         }
 
         lockState.updateCachedNumLockState(keyCode, pressed);
 
-        char layoutCharacter = GrapheneKeyboardSharedUtil.resolveLayoutCharacter(keyCode, scanCode, resolvedModifiers);
+        char layoutCharacter = GrapheneKeyboardSharedUtil.resolveLayoutCharacter(keyCode, layoutKeyCode, resolvedModifiers);
         char character = platformStrategy.resolveRawKeyCharacter(keyCode, layoutCharacter);
 
         boolean numLockEnabled = lockState.isNumLockEnabled(resolvedModifiers);
@@ -83,7 +85,7 @@ public final class GrapheneKeyboardInputBridge {
                 && isNumpadTextModeEnabled(keyCode, numLockEnabled);
 
         if (treatNumpadAsText) {
-            dispatchNumpadTextKeyEvent(keyEventSink, keyCode, pressed, resolvedModifiers, scanCode, numLockEnabled);
+            dispatchNumpadTextKeyEvent(keyEventSink, keyCode, pressed, resolvedModifiers, numLockEnabled);
             if (pressed) {
                 dispatchSyntheticTypedCharacter(keyEventSink, keyCode, character, resolvedModifiers, numLockEnabled);
             }
@@ -93,7 +95,6 @@ public final class GrapheneKeyboardInputBridge {
         CefKeyEvent cefEvent = createRawKeyEvent(
                 platformStrategy,
                 keyCode,
-                scanCode,
                 resolvedModifiers,
                 pressed,
                 character,
@@ -101,27 +102,25 @@ public final class GrapheneKeyboardInputBridge {
         );
         keyEventSink.accept(cefEvent);
 
-        if (pressed && keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+        if (pressed && keyCode == SDLScancode.SDL_SCANCODE_BACKSPACE) {
             dispatchSyntheticTypedCharacter(keyEventSink, keyCode, '\b', resolvedModifiers, numLockEnabled);
         }
 
-        if (pressed && (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
+        if (pressed && (keyCode == SDLScancode.SDL_SCANCODE_RETURN || keyCode == SDLScancode.SDL_SCANCODE_KP_ENTER)) {
             dispatchSyntheticTypedCharacter(keyEventSink, keyCode, '\r', resolvedModifiers, numLockEnabled);
         }
     }
 
     private void dispatchNumpadTextKeyEvent(
             Consumer<CefKeyEvent> keyEventSink,
-            int glfwKeyCode,
+            int keyCode,
             boolean pressed,
             int modifiers,
-            int scanCode,
             boolean numLockEnabled
     ) {
         CefKeyEvent cefEvent = createRawKeyEvent(
                 platformStrategy,
-                glfwKeyCode,
-                scanCode,
+                keyCode,
                 modifiers,
                 pressed,
                 KeyEvent.CHAR_UNDEFINED,
@@ -151,32 +150,31 @@ public final class GrapheneKeyboardInputBridge {
     static CefKeyEvent createRawKeyEvent(
             GrapheneKeyEventPlatformResolver platformStrategy,
             int keyCode,
-            int scanCode,
             int modifiers,
             boolean pressed,
             char character,
             boolean numLockEnabled
     ) {
         char normalizedCharacter = normalizeCefCharacter(character);
-        int resolvedScanCode = platformStrategy.resolveScanCode(keyCode, scanCode);
+        int scanCode = platformStrategy.resolveScanCode(keyCode);
         char rawEventUnmodifiedCharacter = platformStrategy.getRawEventUnmodifiedCharacter(
                 keyCode,
                 normalizedCharacter,
                 modifiers
         );
         char rawEventCharacter = platformStrategy.getRawEventCharacter(keyCode, rawEventUnmodifiedCharacter, modifiers);
-        int layoutKeyCode = platformStrategy.resolveLayoutKeyCode(keyCode, resolvedScanCode);
+        int layoutKeyCode = platformStrategy.resolveLayoutKeyCode(keyCode, scanCode);
         return new CefKeyEvent(
                 platformStrategy.getRawEventType(pressed, keyCode, rawEventCharacter),
                 GrapheneKeyboardSharedUtil.toCefKeyboardModifiers(modifiers, keyCode, numLockEnabled),
                 layoutKeyCode != 0
                         ? layoutKeyCode
                         : GrapheneKeyboardSharedUtil.resolveDomKeyCode(keyCode, normalizedCharacter, numLockEnabled),
-                platformStrategy.getNativeKeyCode(keyCode, resolvedScanCode, normalizedCharacter, pressed),
+                platformStrategy.getNativeKeyCode(keyCode, scanCode, normalizedCharacter, pressed),
                 platformStrategy.isSystemKey(modifiers),
                 rawEventCharacter,
                 rawEventUnmodifiedCharacter,
-                platformStrategy.getScanCode(resolvedScanCode)
+                platformStrategy.getScanCode(scanCode)
         );
     }
 

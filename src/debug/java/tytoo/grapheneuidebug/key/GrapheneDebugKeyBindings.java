@@ -5,7 +5,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLScancode;
 import tytoo.grapheneui.internal.mc.McClient;
 import tytoo.grapheneuidebug.GrapheneDebugClient;
 import tytoo.grapheneuidebug.screen.GrapheneBrowserDebugScreen;
@@ -18,7 +18,7 @@ public final class GrapheneDebugKeyBindings {
     private static final KeyMapping OPEN_BROWSER = new KeyMapping(
             "key.graphene-ui-debug.open_browser",
             InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_F10,
+            SDLScancode.SDL_SCANCODE_F10,
             CATEGORY
     );
 

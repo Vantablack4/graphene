@@ -98,11 +98,11 @@ public final class HudKitClientGameTest implements FabricClientGameTest {
     }
 
     private static Path capture(ClientGameTestContext context, Path output, String name, Consumer<HudFrame> board) {
-        context.runOnClient(client -> client.getToastManager().clear());
+        context.runOnClient(client -> client.gui.toastManager().clear());
         context.setScreen(() -> new Preview(board));
         context.waitForScreen(Preview.class);
         context.waitTicks(3);
-        context.runOnClient(client -> client.getToastManager().clear());
+        context.runOnClient(client -> client.gui.toastManager().clear());
         context.waitTick();
         Path shot = context.takeScreenshot(TestScreenshotOptions.of(name).disableCounterPrefix().withDestinationDir(output));
         context.waitTicks(2);
@@ -187,11 +187,11 @@ public final class HudKitClientGameTest implements FabricClientGameTest {
         }
 
         @Override
-        public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        public void extractBackground(GuiGraphicsExtractor graphics) {
         }
 
         @Override
-        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        public void extractRenderState(GuiGraphicsExtractor graphics) {
             HudFrame frame = HudFrame.of(graphics);
             frame.canvas().image(BACKDROP, 0, 0, frame.canvas().width(), frame.canvas().height());
             board.accept(frame);

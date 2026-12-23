@@ -26,7 +26,7 @@ public final class PixelTextClientGameTest implements FabricClientGameTest {
                     client.resizeGui();
                 });
                 PixelTextScreen[] screen = new PixelTextScreen[1];
-                context.runOnClient(client -> client.setScreen(screen[0] = new PixelTextScreen()));
+                context.runOnClient(client -> client.gui.setScreen(screen[0] = new PixelTextScreen()));
                 try {
                     context.waitFor(client -> screen[0].report != null && whole(screen[0].report), 400);
                 } catch (AssertionError timeout) {

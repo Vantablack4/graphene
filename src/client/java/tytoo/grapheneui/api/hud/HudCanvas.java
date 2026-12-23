@@ -4,9 +4,9 @@ import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.FormattedText;
@@ -314,7 +314,7 @@ public final class HudCanvas {
         int down = window(y + tall) - top;
         gui.pose().pushMatrix();
         gui.pose().scale(1.0F / guiScale, 1.0F / guiScale);
-        gui.blit(RenderPipelines.GUI_TEXTURED, texture, left, top, 0.0F, 0.0F, across, down, across, down, color);
+        gui.blit(GuiPipeline.TEXTURED, texture, left, top, 0.0F, 0.0F, across, down, across, down, color);
         gui.pose().popMatrix();
     }
 

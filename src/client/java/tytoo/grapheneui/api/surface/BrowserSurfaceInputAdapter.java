@@ -6,6 +6,7 @@ import tytoo.grapheneui.internal.browser.GrapheneBrowser;
 import tytoo.grapheneui.internal.browser.GrapheneFocusUtil;
 import tytoo.grapheneui.internal.browser.GrapheneWebViewInputController;
 import tytoo.grapheneui.internal.input.keyboard.GrapheneKeyboardInputBridge;
+import tytoo.grapheneui.internal.input.keyboard.GrapheneTextInput;
 
 import java.awt.*;
 import java.util.Objects;
@@ -36,6 +37,12 @@ public final class BrowserSurfaceInputAdapter {
 
     public void setFocused(boolean focused) {
         focusUtil.setFocused(focused);
+        surface.takesTyping(this, focused);
+        if (focused) {
+            GrapheneTextInput.start(this);
+        } else {
+            GrapheneTextInput.stop(this);
+        }
     }
 
     public boolean isPrimaryPointerButtonDown() {

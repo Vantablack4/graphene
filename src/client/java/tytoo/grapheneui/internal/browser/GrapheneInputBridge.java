@@ -1,28 +1,24 @@
 package tytoo.grapheneui.internal.browser;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import org.cef.input.CefMouseEvent;
 import org.cef.input.CefMouseWheelEvent;
 import org.cef.misc.EventFlags;
-import org.lwjgl.glfw.GLFW;
 import tytoo.grapheneui.internal.input.GrapheneInputModifierUtil;
 import tytoo.grapheneui.internal.input.keyboard.GrapheneKeyboardInputBridge;
 
 import java.awt.*;
 
 final class GrapheneInputBridge {
-    private static final int MOUSE_LEFT_BUTTON = GLFW.GLFW_MOUSE_BUTTON_1;
-    private static final int MOUSE_RIGHT_BUTTON = GLFW.GLFW_MOUSE_BUTTON_2;
-    private static final int MOUSE_MIDDLE_BUTTON = GLFW.GLFW_MOUSE_BUTTON_3;
-
     private final Component uiComponent = new Component() {
     };
     private final GrapheneKeyboardInputBridge keyboardInputBridge = new GrapheneKeyboardInputBridge();
 
-    private static int remapMouseCode(int button) {
+    static int remapMouseCode(int button) {
         return switch (button) {
-            case MOUSE_LEFT_BUTTON -> CefMouseEvent.BUTTON_LEFT;
-            case MOUSE_RIGHT_BUTTON -> CefMouseEvent.BUTTON_RIGHT;
-            case MOUSE_MIDDLE_BUTTON -> CefMouseEvent.BUTTON_MIDDLE;
+            case InputConstants.MOUSE_BUTTON_LEFT -> CefMouseEvent.BUTTON_LEFT;
+            case InputConstants.MOUSE_BUTTON_RIGHT -> CefMouseEvent.BUTTON_RIGHT;
+            case InputConstants.MOUSE_BUTTON_MIDDLE -> CefMouseEvent.BUTTON_MIDDLE;
             default -> CefMouseEvent.BUTTON_NONE;
         };
     }
@@ -135,7 +131,7 @@ final class GrapheneInputBridge {
         keyboardInputBridge.keyTyped(browser::dispatchCefKeyEvent, character, modifiers);
     }
 
-    void keyEventByKeyCode(GrapheneBrowser browser, int keyCode, int scanCode, int modifiers, boolean pressed) {
-        keyboardInputBridge.keyEventByKeyCode(browser::dispatchCefKeyEvent, keyCode, scanCode, modifiers, pressed);
+    void keyEventByKeyCode(GrapheneBrowser browser, int keyCode, int layoutKeyCode, int modifiers, boolean pressed) {
+        keyboardInputBridge.keyEventByKeyCode(browser::dispatchCefKeyEvent, keyCode, layoutKeyCode, modifiers, pressed);
     }
 }

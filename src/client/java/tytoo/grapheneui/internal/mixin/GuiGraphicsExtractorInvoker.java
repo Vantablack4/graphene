@@ -1,9 +1,9 @@
 package tytoo.grapheneui.internal.mixin;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.textures.GpuSampler;
-import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 public interface GuiGraphicsExtractorInvoker {
     @Invoker("innerBlit")
     void grapheneui$innerBlit(
-            RenderPipeline pipeline,
+            GuiPipeline pipeline,
             GpuTextureView texture,
             GpuSampler sampler,
             int x0,
@@ -33,7 +33,7 @@ public interface GuiGraphicsExtractorInvoker {
 
     @Invoker("innerBlit")
     void grapheneui$innerBlit(
-            RenderPipeline pipeline,
+            GuiPipeline pipeline,
             Identifier texture,
             int x0,
             int y0,

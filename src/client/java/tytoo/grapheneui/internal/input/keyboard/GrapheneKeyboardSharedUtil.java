@@ -1,10 +1,13 @@
 package tytoo.grapheneui.internal.input.keyboard;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import org.cef.misc.EventFlags;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLKeyboard;
+import org.lwjgl.sdl.SDLScancode;
 import tytoo.grapheneui.internal.input.GrapheneInputModifierUtil;
 
 import java.awt.event.KeyEvent;
+import java.util.function.IntUnaryOperator;
 
 final class GrapheneKeyboardSharedUtil {
     private static final char MAC_FUNCTION_KEY_START = '\uF700';
@@ -16,7 +19,7 @@ final class GrapheneKeyboardSharedUtil {
     static int toCefKeyboardModifiers(int modifiers, int keyCode, boolean numLockEnabled) {
         int cefModifiers = GrapheneInputModifierUtil.toCefCommonModifiers(modifiers);
 
-        if ((modifiers & GLFW.GLFW_MOD_CAPS_LOCK) != 0) {
+        if ((modifiers & InputConstants.MOD_CAPS_LOCK) != 0) {
             cefModifiers |= EventFlags.EVENTFLAG_CAPS_LOCK_ON;
         }
 
@@ -37,27 +40,27 @@ final class GrapheneKeyboardSharedUtil {
         return cefModifiers;
     }
 
-    static char resolveLayoutCharacter(int keyCode, int scanCode, int modifiers) {
-        boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+    /**
+     * The character the key types without modifiers (with Shift, a letter's capital).
+     *
+     * @param layoutKeyCode the SDL keycode of the event, for when SDL cannot tell the layout's
+     */
+    static char resolveLayoutCharacter(int keyCode, int layoutKeyCode, int modifiers) {
+        return resolveLayoutCharacter(keyCode, layoutKeyCode, modifiers, GrapheneKeyboardSharedUtil::layoutKeyCode);
+    }
+
+    static char resolveLayoutCharacter(int keyCode, int layoutKeyCode, int modifiers, IntUnaryOperator layoutKeyCodeByKey) {
+        boolean shift = (modifiers & InputConstants.MOD_SHIFT) != 0;
         if (GrapheneKeyboardMappings.isNumpadKey(keyCode)) {
             return GrapheneKeyboardMappings.charFromKeyCode(keyCode, shift);
         }
 
-        String keyName = null;
-        if (scanCode > 0) {
-            keyName = GLFW.glfwGetKeyName(GLFW.GLFW_KEY_UNKNOWN, scanCode);
+        int codePoint = layoutKeyCodeByKey.applyAsInt(keyCode);
+        if (!isPrintableKeyCode(codePoint)) {
+            codePoint = layoutKeyCode;
         }
 
-        if (keyName == null || keyName.isBlank()) {
-            keyName = GLFW.glfwGetKeyName(keyCode, scanCode);
-        }
-
-        if (keyName == null || keyName.isBlank()) {
-            return GrapheneKeyboardMappings.charFromKeyCode(keyCode, shift);
-        }
-
-        int codePoint = keyName.codePointAt(0);
-        if (!Character.isValidCodePoint(codePoint) || Character.isSupplementaryCodePoint(codePoint)) {
+        if (!isPrintableKeyCode(codePoint)) {
             return GrapheneKeyboardMappings.charFromKeyCode(keyCode, shift);
         }
 
@@ -69,13 +72,25 @@ final class GrapheneKeyboardSharedUtil {
         return layoutCharacter;
     }
 
+    private static int layoutKeyCode(int keyCode) {
+        return SDLKeyboard.SDL_GetKeyFromScancode(keyCode, (short) 0, false);
+    }
+
+    /** An SDL keycode is the character a key types, except for control characters and keys that type none. */
+    private static boolean isPrintableKeyCode(int keyCode) {
+        return keyCode > ' '
+                && keyCode != 0x7F
+                && Character.isBmpCodePoint(keyCode)
+                && !Character.isSurrogate((char) keyCode);
+    }
+
     static int resolveDomKeyCode(int keyCode, char character, boolean numLockEnabled) {
         if (GrapheneKeyboardMappings.isNumpadKey(keyCode)) {
             if (GrapheneKeyboardMappings.requiresNumLockForText(keyCode) && !numLockEnabled) {
                 return 0;
             }
 
-            int mappedKeyCode = GrapheneKeyboardMappings.windowsVkFromGlfw(keyCode);
+            int mappedKeyCode = GrapheneKeyboardMappings.windowsVkFromKey(keyCode);
             if (mappedKeyCode != 0) {
                 return mappedKeyCode;
             }
@@ -90,7 +105,7 @@ final class GrapheneKeyboardSharedUtil {
             return layoutMappedKeyCode;
         }
 
-        int mappedKeyCode = GrapheneKeyboardMappings.windowsVkFromGlfw(keyCode);
+        int mappedKeyCode = GrapheneKeyboardMappings.windowsVkFromKey(keyCode);
         if (mappedKeyCode != 0) {
             return mappedKeyCode;
         }
@@ -117,20 +132,20 @@ final class GrapheneKeyboardSharedUtil {
 
     private static boolean isLeftModifierKey(int keyCode) {
         return switch (keyCode) {
-            case GLFW.GLFW_KEY_LEFT_SHIFT,
-                 GLFW.GLFW_KEY_LEFT_CONTROL,
-                 GLFW.GLFW_KEY_LEFT_ALT,
-                 GLFW.GLFW_KEY_LEFT_SUPER -> true;
+            case SDLScancode.SDL_SCANCODE_LSHIFT,
+                 SDLScancode.SDL_SCANCODE_LCTRL,
+                 SDLScancode.SDL_SCANCODE_LALT,
+                 SDLScancode.SDL_SCANCODE_LGUI -> true;
             default -> false;
         };
     }
 
     private static boolean isRightModifierKey(int keyCode) {
         return switch (keyCode) {
-            case GLFW.GLFW_KEY_RIGHT_SHIFT,
-                 GLFW.GLFW_KEY_RIGHT_CONTROL,
-                 GLFW.GLFW_KEY_RIGHT_ALT,
-                 GLFW.GLFW_KEY_RIGHT_SUPER -> true;
+            case SDLScancode.SDL_SCANCODE_RSHIFT,
+                 SDLScancode.SDL_SCANCODE_RCTRL,
+                 SDLScancode.SDL_SCANCODE_RALT,
+                 SDLScancode.SDL_SCANCODE_RGUI -> true;
             default -> false;
         };
     }

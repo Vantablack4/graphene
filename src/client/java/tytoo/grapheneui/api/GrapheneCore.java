@@ -507,7 +507,7 @@ private static GrapheneGlobalConfig mergeGlobalConfig() {
 
     @Override
     public void onInitializeClient() {
-        PictureInPictureRendererRegistry.register(context -> new GrapheneFrontLitEntityRenderer(context.bufferSource()));
+        PictureInPictureRendererRegistry.register(context -> new GrapheneFrontLitEntityRenderer());
         hideGameHudUnder();
         ClientLifecycleEvents.CLIENT_STARTED.register(ignoredClient -> startIfConsumersRegistered());
     }
@@ -517,8 +517,8 @@ private static GrapheneGlobalConfig mergeGlobalConfig() {
                 VanillaHudElements.ARMOR_BAR, VanillaHudElements.HEALTH_BAR, VanillaHudElements.FOOD_BAR,
                 VanillaHudElements.AIR_BAR, VanillaHudElements.MOUNT_HEALTH, VanillaHudElements.INFO_BAR,
                 VanillaHudElements.EXPERIENCE_LEVEL, VanillaHudElements.HELD_ITEM_TOOLTIP)) {
-            HudElementRegistry.replaceElement(element, vanilla -> (graphics, delta) -> {
-                if (!(Minecraft.getInstance().screen instanceof HidesGameHud)) vanilla.extractRenderState(graphics, delta);
+            HudElementRegistry.replaceElement(element, vanilla -> graphics -> {
+                if (!(Minecraft.getInstance().gui.screen() instanceof HidesGameHud)) vanilla.extractRenderState(graphics);
             });
         }
     }

@@ -51,7 +51,7 @@ public final class PremultipliedAlphaClientGameTest implements FabricClientGameT
             throw new AssertionError("Could not prepare the screenshot directory", failure);
         }
         context.waitFor(client -> GrapheneCore.isInitialized(), 1200);
-        context.runOnClient(client -> client.setScreen(new AlphaScreen()));
+        context.runOnClient(client -> client.gui.setScreen(new AlphaScreen()));
         context.waitForScreen(AlphaScreen.class);
 
         Path screenshot = null;
@@ -117,7 +117,7 @@ public final class PremultipliedAlphaClientGameTest implements FabricClientGameT
         }
 
         @Override
-        public void extractBackground(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        public void extractBackground(@NonNull GuiGraphicsExtractor graphics) {
             graphics.fill(0, 0, width, height, BACKDROP);
         }
     }

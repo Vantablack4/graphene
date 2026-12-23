@@ -122,7 +122,7 @@ public final class GraphenePageHandoff {
     }
 
     private boolean wanted() {
-        return latest == this && minecraft.screen == outgoing && minecraft.getConnection() == session;
+        return latest == this && minecraft.gui.screen() == outgoing && minecraft.getConnection() == session;
     }
 
     private void go() {

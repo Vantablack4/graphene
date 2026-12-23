@@ -99,8 +99,8 @@ public final class HudFrame {
 
     /** Whether the player can see a HUD now: not with F1, as a spectator or with a screen open. */
     public static boolean visible(Minecraft client) {
-        return client.level != null && client.player != null && client.screen == null
-                && !client.options.hideGui && !client.player.isSpectator();
+        return client.level != null && client.player != null && client.gui.screen() == null
+                && !client.gui.hud.isHidden() && !client.player.isSpectator();
     }
 
     /** What the set has on screen right now. Any thread. */

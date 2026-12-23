@@ -1,9 +1,9 @@
 package tytoo.grapheneui.internal.browser;
 
-import com.mojang.blaze3d.textures.GpuSampler;
-import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import tytoo.grapheneui.internal.mixin.GuiGraphicsExtractorInvoker;
 
@@ -35,7 +35,7 @@ public final class GraphenePremultipliedBlit {
             float v1
     ) {
         ((GuiGraphicsExtractorInvoker) graphics).grapheneui$innerBlit(
-                RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, texture, sampler, x0, y0, x1, y1, u0, u1, v0, v1, OPAQUE_WHITE
+                GuiPipeline.TEXTURED_PREMULTIPLIED_ALPHA, texture, sampler, x0, y0, x1, y1, u0, u1, v0, v1, OPAQUE_WHITE
         );
     }
 
@@ -52,7 +52,7 @@ public final class GraphenePremultipliedBlit {
             float v1
     ) {
         ((GuiGraphicsExtractorInvoker) graphics).grapheneui$innerBlit(
-                RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, texture, x0, y0, x1, y1, u0, u1, v0, v1, OPAQUE_WHITE
+                GuiPipeline.TEXTURED_PREMULTIPLIED_ALPHA, texture, x0, y0, x1, y1, u0, u1, v0, v1, OPAQUE_WHITE
         );
     }
 }

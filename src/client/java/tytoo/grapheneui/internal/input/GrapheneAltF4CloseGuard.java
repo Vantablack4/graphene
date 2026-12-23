@@ -1,7 +1,8 @@
 package tytoo.grapheneui.internal.input;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.Screen;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLScancode;
 import tytoo.grapheneui.api.widget.GrapheneWebViewWidget;
 import tytoo.grapheneui.internal.mc.McClient;
 import tytoo.grapheneui.internal.screen.GrapheneScreenBridge;
@@ -10,8 +11,8 @@ public final class GrapheneAltF4CloseGuard {
     private GrapheneAltF4CloseGuard() {
     }
 
-    public static boolean shouldBlock(long windowHandle) {
-        if (!isAltF4Down(windowHandle)) {
+    public static boolean shouldBlock() {
+        if (!isAltF4Down()) {
             return false;
         }
 
@@ -34,14 +35,9 @@ public final class GrapheneAltF4CloseGuard {
         return false;
     }
 
-    private static boolean isAltF4Down(long windowHandle) {
-        return isKeyDown(windowHandle, GLFW.GLFW_KEY_F4)
-                && (isKeyDown(windowHandle, GLFW.GLFW_KEY_LEFT_ALT)
-                    || isKeyDown(windowHandle, GLFW.GLFW_KEY_RIGHT_ALT));
-    }
-
-    private static boolean isKeyDown(long windowHandle, int keyCode) {
-        int keyState = GLFW.glfwGetKey(windowHandle, keyCode);
-        return keyState == GLFW.GLFW_PRESS || keyState == GLFW.GLFW_REPEAT;
+    private static boolean isAltF4Down() {
+        return InputConstants.isKeyDown(SDLScancode.SDL_SCANCODE_F4)
+                && (InputConstants.isKeyDown(SDLScancode.SDL_SCANCODE_LALT)
+                    || InputConstants.isKeyDown(SDLScancode.SDL_SCANCODE_RALT));
     }
 }

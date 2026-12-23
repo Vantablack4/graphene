@@ -42,7 +42,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
         try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create()) {
             Files.createDirectories(output);
-            world.getClientLevel().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             for (int[] size : SIZES) {
                 resize(context, size);
                 String name = size[1] + "-gui" + size[2];
@@ -108,7 +108,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         context.waitTick();
         // The button was not down when the menu opened, so letting it go takes nothing and the menu stays.
         expect(entries, List.of(), "a release of a button that was not held at opening");
-        context.waitFor(client -> client.screen instanceof RadialScreen);
+        context.waitFor(client -> client.gui.screen() instanceof RadialScreen);
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.waitTick();
         expect(entries, List.of("song3"), "a press afterwards");
@@ -116,14 +116,14 @@ public final class RadialClientGameTest implements FabricClientGameTest {
 
     private void missesAndButtons(ClientGameTestContext context) {
         open(context, menu(), false);
-        RadialGeometry.Point bottom = context.computeOnClient(client -> ((RadialScreen) client.screen).tileCentre(4));
+        RadialGeometry.Point bottom = context.computeOnClient(client -> ((RadialScreen) client.gui.screen()).tileCentre(4));
         int height = context.computeOnClient(client -> client.getWindow().getHeight());
         context.getInput().setCursorPos(bottom.x(), height - 2);
         context.waitTick();
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTick();
         expect(entries, List.of(), "a click past the ring");
-        RadialGeometry.Point button = context.computeOnClient(client -> ((RadialScreen) client.screen).actionCentre("slower"));
+        RadialGeometry.Point button = context.computeOnClient(client -> ((RadialScreen) client.gui.screen()).actionCentre("slower"));
         context.getInput().setCursorPos(button.x(), button.y());
         context.waitTick();
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
@@ -138,7 +138,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         context.getInput().holdKey(options -> options.keyShift);
         context.waitTick();
         entries.clear();
-        context.runOnClient(client -> client.setScreen(new RadialScreen(menu(), (screen, id) -> entries.add(id),
+        context.runOnClient(client -> client.gui.setScreen(new RadialScreen(menu(), (screen, id) -> entries.add(id),
                 (screen, id) -> actions.add(id)).holdKey(client.options.keyShift)));
         context.waitTicks(2);
         point(context, 1);
@@ -148,7 +148,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
 
         open(context, menu(), true);
         point(context, 2);
-        context.runOnClient(client -> ((RadialScreen) client.screen).update(RadialMenu.builder(Component.literal("Müzik"))
+        context.runOnClient(client -> ((RadialScreen) client.gui.screen()).update(RadialMenu.builder(Component.literal("Müzik"))
                 .entry(RadialEntry.of("other", Component.literal("Başka"))).build()));
         context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.waitTick();
@@ -177,12 +177,12 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         context.waitTicks(30);
         press(context, InputConstants.KEY_3);
         expect(entries, List.of("song2"), "a held key's repeat");
-        context.runOnClient(client -> client.screen.keyReleased(new KeyEvent(InputConstants.KEY_3, 0, 0)));
+        context.runOnClient(client -> client.gui.screen().keyReleased(new KeyEvent(InputConstants.KEY_3, 0, 0, false)));
 
         open(context, menu(), true);
         point(context, 2);
         context.runOnClient(client -> {
-            RadialScreen screen = (RadialScreen) client.screen;
+            RadialScreen screen = (RadialScreen) client.gui.screen();
             RadialMenu.Builder changed = RadialMenu.builder(screen.menu().title());
             for (RadialEntry entry : screen.menu().entries()) {
                 changed.entry(entry.withDetail(Component.literal("Ba\u015fka bir grup")));
@@ -207,10 +207,10 @@ public final class RadialClientGameTest implements FabricClientGameTest {
 
         // The button under a held cursor goes away: what is behind it was never pointed at.
         open(context, menu(), true);
-        RadialGeometry.Point button = context.computeOnClient(client -> ((RadialScreen) client.screen).actionCentre("slower"));
+        RadialGeometry.Point button = context.computeOnClient(client -> ((RadialScreen) client.gui.screen()).actionCentre("slower"));
         context.getInput().setCursorPos(button.x(), button.y());
         context.waitTick();
-        context.runOnClient(client -> ((RadialScreen) client.screen).update(RadialMenu.builder(Component.literal("M\u00fczik"))
+        context.runOnClient(client -> ((RadialScreen) client.gui.screen()).update(RadialMenu.builder(Component.literal("M\u00fczik"))
                 .entry(RadialEntry.of("a", Component.literal("A"))).entry(RadialEntry.of("b", Component.literal("B")))
                 .entry(RadialEntry.of("c", Component.literal("C"))).build()));
         context.waitTicks(2);
@@ -223,15 +223,15 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         point(context, 2);
         // Told to the screen directly: an unfocused test window reports no movement of its own.
         context.runOnClient(client -> {
-            RadialScreen screen = (RadialScreen) client.screen;
+            RadialScreen screen = (RadialScreen) client.gui.screen();
             RadialGeometry.Point at = screen.tileCentre(2);
             double scale = client.getWindow().getGuiScale();
             screen.mouseMoved(at.x() / scale, at.y() / scale);
         });
         context.getInput().pressKey(InputConstants.KEY_RIGHT);
         context.waitTick();
-        context.runOnClient(client -> ((RadialScreen) client.screen).update(menu()));
-        String lit = context.computeOnClient(client -> ((RadialScreen) client.screen).litEntry());
+        context.runOnClient(client -> ((RadialScreen) client.gui.screen()).update(menu()));
+        String lit = context.computeOnClient(client -> ((RadialScreen) client.gui.screen()).litEntry());
         check(lit.equals("song3"), "arrows keep the light through a new state, but it is on " + lit);
 
         // The opening key bound to a number: its repeats after a click are not that number.
@@ -240,7 +240,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         context.getInput().holdKey(options -> options.keyHotbarSlots[2]);
         context.waitTick();
         entries.clear();
-        context.runOnClient(client -> client.setScreen(new RadialScreen(menu(), (screen, id) -> entries.add(id),
+        context.runOnClient(client -> client.gui.setScreen(new RadialScreen(menu(), (screen, id) -> entries.add(id),
                 (screen, id) -> actions.add(id)).holdKey(client.options.keyHotbarSlots[2])));
         context.waitTicks(2);
         point(context, 3);
@@ -252,7 +252,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         context.waitTick();
     }
 
-    /** What the window reports after GLFW's focus callback; a test cannot take the desktop's focus away. */
+    /** What the window reports after SDL's focus event; a test cannot take the desktop's focus away. */
     private static void focus(Window window, boolean focused) {
         try {
             Field field = Window.class.getDeclaredField("focused");
@@ -264,7 +264,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
     }
 
     private static void press(ClientGameTestContext context, int key) {
-        context.runOnClient(client -> client.screen.keyPressed(new KeyEvent(key, 0, 0)));
+        context.runOnClient(client -> client.gui.screen().keyPressed(new KeyEvent(key, 0, 0, false)));
         context.waitTick();
     }
 
@@ -276,7 +276,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         context.getInput().pressKey(InputConstants.KEY_3);
         context.waitTick();
         expect(entries, List.of("song2"), "the same choice again before the answer");
-        context.runOnClient(client -> ((RadialScreen) client.screen).update(menu()));
+        context.runOnClient(client -> ((RadialScreen) client.gui.screen()).update(menu()));
         context.getInput().pressKey(InputConstants.KEY_Q);
         context.waitTick();
         expect(actions, List.of("leave"), "action key");
@@ -284,7 +284,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         open(context, menu(), false);
         context.getInput().scroll(-1.0D);
         context.waitTicks(2);
-        check(context.computeOnClient(client -> ((RadialScreen) client.screen).page()) == 1, "scrolling turns the page");
+        check(context.computeOnClient(client -> ((RadialScreen) client.gui.screen()).page()) == 1, "scrolling turns the page");
         context.takeScreenshot(TestScreenshotOptions.of("radial-page-2").disableCounterPrefix().withDestinationDir(output));
         context.getInput().pressKey(InputConstants.KEY_1);
         context.waitTick();
@@ -296,7 +296,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         context.waitTick();
         expect(entries, List.of("song1"), "arrow and Enter");
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
-        context.waitFor(client -> client.screen == null);
+        context.waitFor(client -> client.gui.screen() == null);
     }
 
     private static RadialMenu menu() {
@@ -332,7 +332,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             RadialScreen screen = new RadialScreen(menu, (shown, id) -> entries.add(id), (shown, id) -> actions.add(id));
             if (held) screen.holdKey(client.options.keyUse);
-            client.setScreen(screen);
+            client.gui.setScreen(screen);
         });
         context.waitForScreen(RadialScreen.class);
         context.waitTicks(2);
@@ -340,7 +340,7 @@ public final class RadialClientGameTest implements FabricClientGameTest {
 
     /** Puts the cursor in the middle of a slot's tile. */
     private static void point(ClientGameTestContext context, int slot) {
-        RadialGeometry.Point at = context.computeOnClient(client -> ((RadialScreen) client.screen).tileCentre(slot));
+        RadialGeometry.Point at = context.computeOnClient(client -> ((RadialScreen) client.gui.screen()).tileCentre(slot));
         context.getInput().setCursorPos(at.x(), at.y());
         context.waitTick();
     }

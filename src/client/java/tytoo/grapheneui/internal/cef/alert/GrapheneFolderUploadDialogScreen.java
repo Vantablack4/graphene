@@ -86,8 +86,8 @@ final class GrapheneFolderUploadDialogScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         GrapheneDialogScreenRenderHelper.renderCenteredTitleAndMessage(graphics, this.font, this.title, this.width, this.messageLabel, TITLE_COLOR, VERTICAL_TEXT_START, TEXT_LINE_HEIGHT);
     }
 
@@ -98,7 +98,7 @@ final class GrapheneFolderUploadDialogScreen extends Screen {
             return true;
         }
 
-        if (keyEvent.key() == 256) {
+        if (keyEvent.isEscape()) {
             complete(false);
             return true;
         }

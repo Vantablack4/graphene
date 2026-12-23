@@ -2,7 +2,7 @@ package tytoo.grapheneui.api.hud;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
@@ -15,6 +15,7 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.TeamColor;
 import tytoo.grapheneui.internal.mixin.BossHealthOverlayAccessor;
 import tytoo.grapheneui.internal.mixin.ChatComponentAccessor;
 import tytoo.grapheneui.internal.mixin.GuiHudAccessor;
@@ -23,6 +24,7 @@ import tytoo.grapheneui.internal.mixin.ToastManagerAccessor;
 
 import java.util.BitSet;
 import java.util.List;
+import java.util.Optional;
 
 /** Where the game's own displays stand right now, in GUI pixels. */
 final class HudGame {
@@ -76,7 +78,7 @@ final class HudGame {
         toasts(client, width, areas);
         if (client.player == null || client.level == null) return;
         Font font = client.font;
-        Gui gui = client.gui;
+        Hud gui = client.gui.hud;
         GuiHudAccessor hud = (GuiHudAccessor) gui;
         Component bar = hud.graphene$overlayMessage();
         if (bar != null && hud.graphene$overlayMessageTime() > 0) {
@@ -99,13 +101,13 @@ final class HudGame {
     }
 
     private static void toasts(Minecraft client, int width, Sink areas) {
-        BitSet taken = ((ToastManagerAccessor) client.getToastManager()).graphene$occupiedSlots();
+        BitSet taken = ((ToastManagerAccessor) client.gui.toastManager()).graphene$occupiedSlots();
         for (int slot = taken.nextSetBit(0); slot >= 0; slot = taken.nextSetBit(slot + 1)) {
             areas.add(width - TOAST_WIDTH, slot * TOAST_HEIGHT, TOAST_WIDTH, TOAST_HEIGHT);
         }
     }
 
-    private static void chat(Minecraft client, Gui gui, int height, Sink areas) {
+    private static void chat(Minecraft client, Hud gui, int height, Sink areas) {
         if (client.options.chatVisibility().get() == ChatVisiblity.HIDDEN) return;
         ChatComponent chat = gui.getChat();
         List<GuiMessage.Line> lines = ((ChatComponentAccessor) chat).graphene$trimmedMessages();
@@ -139,8 +141,8 @@ final class HudGame {
         Objective objective = null;
         PlayerTeam team = scoreboard.getPlayersTeam(client.player.getScoreboardName());
         if (team != null) {
-            DisplaySlot slot = DisplaySlot.teamColorToSlot(team.getColor());
-            if (slot != null) objective = scoreboard.getDisplayObjective(slot);
+            Optional<TeamColor> color = team.getColor();
+            if (color.isPresent()) objective = scoreboard.getDisplayObjective(color.get().displaySlot());
         }
         if (objective == null) objective = scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR);
         if (objective == null) return;

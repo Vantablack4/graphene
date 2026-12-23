@@ -45,11 +45,11 @@ public final class HudPlacementClientGameTest implements FabricClientGameTest {
         Map<String, Consumer<HudFrame>> boards = HudBoards.all();
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             Files.createDirectories(output);
-            world.getClientLevel().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             resize(context, SIZES[0]);
             GrapheneGameTestClient.liveHud = boards.get("AgTekne");
             context.waitTicks(10);
-            context.runOnClient(client -> client.getToastManager().clear());
+            context.runOnClient(client -> client.gui.toastManager().clear());
             context.waitTicks(40);
             expect(context, "test:net", HudSpot.LOOK, new HudArea(914, 338, 334, 142));
             expect(context, "test:boat", HudSpot.TOP_LEFT, new HudArea(32, 32, 320, -1));
@@ -77,7 +77,7 @@ public final class HudPlacementClientGameTest implements FabricClientGameTest {
                 world.getServer().runCommand("title @a actionbar \"Balta geri gelmeden vuruş sayılmaz.\"");
                 for (String board : new String[] {"AgTekne", "GuncellemeYari", "AjanSohbet", "AmeliyatKritik"}) {
                     GrapheneGameTestClient.liveHud = boards.get(board);
-                    context.runOnClient(client -> SystemToast.add(client.getToastManager(),
+                    context.runOnClient(client -> SystemToast.add(client.gui.toastManager(),
                             SystemToast.SystemToastId.PERIODIC_NOTIFICATION, Component.literal("Yeni tarif"), Component.literal("Meşe masa")));
                     context.waitTicks(30);
                     shot(context, output, "live-" + board + "-" + size.width() + "x" + size.height() + "-gui" + size.guiScale());

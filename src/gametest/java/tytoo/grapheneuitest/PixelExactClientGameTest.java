@@ -58,7 +58,7 @@ public final class PixelExactClientGameTest implements FabricClientGameTest {
                 context.waitFor(client -> client.getWindow().getWidth() == testCase.width()
                         && client.getWindow().getHeight() == testCase.height(), 200);
                 PixelExactScreen[] screen = new PixelExactScreen[1];
-                context.runOnClient(client -> client.setScreen(screen[0] = new PixelExactScreen()));
+                context.runOnClient(client -> client.gui.setScreen(screen[0] = new PixelExactScreen()));
                 context.waitFor(client -> screen[0].pointer != null
                         && screen[0].pointer.get("width").getAsInt() == testCase.width(), 400);
                 context.waitTicks(20);

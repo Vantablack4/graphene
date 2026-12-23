@@ -1,6 +1,7 @@
 package tytoo.grapheneui.internal.browser;
 
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
+import org.lwjgl.sdl.SDLScancode;
 import tytoo.grapheneui.internal.input.GrapheneInputModifierUtil;
 
 public final class GrapheneWebViewShortcutPolicy {
@@ -13,17 +14,17 @@ public final class GrapheneWebViewShortcutPolicy {
         }
 
         return switch (keyCode) {
-            case GLFW.GLFW_KEY_EQUAL,
-                 GLFW.GLFW_KEY_MINUS,
-                 GLFW.GLFW_KEY_0,
-                 GLFW.GLFW_KEY_KP_ADD,
-                 GLFW.GLFW_KEY_KP_SUBTRACT,
-                 GLFW.GLFW_KEY_KP_0 -> true;
+            case SDLScancode.SDL_SCANCODE_EQUALS,
+                 SDLScancode.SDL_SCANCODE_MINUS,
+                 SDLScancode.SDL_SCANCODE_0,
+                 SDLScancode.SDL_SCANCODE_KP_PLUS,
+                 SDLScancode.SDL_SCANCODE_KP_MINUS,
+                 SDLScancode.SDL_SCANCODE_KP_0 -> true;
             default -> false;
         };
     }
 
     public static boolean isAltF4Shortcut(int keyCode, int modifiers) {
-        return keyCode == GLFW.GLFW_KEY_F4 && (modifiers & GLFW.GLFW_MOD_ALT) != 0;
+        return keyCode == SDLScancode.SDL_SCANCODE_F4 && (modifiers & InputConstants.MOD_ALT) != 0;
     }
 }

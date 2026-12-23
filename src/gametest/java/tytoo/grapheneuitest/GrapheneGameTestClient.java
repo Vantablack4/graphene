@@ -23,7 +23,7 @@ public final class GrapheneGameTestClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("graphene_gametest", "hud"), (graphics, delta) -> {
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("graphene_gametest", "hud"), graphics -> {
             Consumer<HudFrame> hud = liveHud;
             if (hud != null && HudFrame.visible(Minecraft.getInstance())) hud.accept(HudFrame.of(graphics));
         });

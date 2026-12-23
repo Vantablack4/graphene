@@ -3,12 +3,11 @@ package tytoo.grapheneui.internal.mc;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Overlay;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFWNativeCocoa;
-import org.lwjgl.glfw.GLFWNativeWin32;
-import org.lwjgl.glfw.GLFWNativeX11;
+import org.lwjgl.sdl.SDLProperties;
+import org.lwjgl.sdl.SDLVideo;
 import tytoo.grapheneui.internal.logging.GrapheneDebugLogger;
 import tytoo.grapheneui.internal.platform.GraphenePlatform;
 
@@ -61,19 +60,19 @@ public final class McClient {
     }
 
     public static Screen currentScreen() {
-        return mc().screen;
+        return mc().gui.screen();
     }
 
     public static void setScreen(Screen screen) {
-        mc().setScreen(screen);
+        mc().gui.setScreen(screen);
     }
 
     public static Overlay currentOverlay() {
-        return mc().getOverlay();
+        return mc().gui.overlay();
     }
 
     public static void setOverlay(Overlay overlay) {
-        mc().setOverlay(overlay);
+        mc().gui.setOverlay(overlay);
     }
 
     public static int windowWidth() {
@@ -93,24 +92,28 @@ public final class McClient {
     }
 
     public static long nativeWindowHandle() {
-        long glfwWindowHandle = mc().getWindow().handle();
+        long windowHandle = mc().getWindow().handle();
 
         try {
             if (GraphenePlatform.isWindows()) {
-                return GLFWNativeWin32.glfwGetWin32Window(glfwWindowHandle);
+                return nativeWindowPointer(windowHandle, SDLVideo.SDL_PROP_WINDOW_WIN32_HWND_POINTER);
             }
 
             if (GraphenePlatform.isMac()) {
-                return GLFWNativeCocoa.glfwGetCocoaWindow(glfwWindowHandle);
+                return nativeWindowPointer(windowHandle, SDLVideo.SDL_PROP_WINDOW_COCOA_WINDOW_POINTER);
             }
 
             if (GraphenePlatform.isLinux()) {
-                return GLFWNativeX11.glfwGetX11Window(glfwWindowHandle);
+                return SDLProperties.SDL_GetNumberProperty(
+                        SDLVideo.SDL_GetWindowProperties(windowHandle),
+                        SDLVideo.SDL_PROP_WINDOW_X11_WINDOW_NUMBER,
+                        NO_WINDOW_HANDLE
+                );
             }
         } catch (RuntimeException | UnsatisfiedLinkError exception) {
             DEBUG_LOGGER.debugIfEnabled(logger -> logger.debug(
-                    "Failed to resolve native platform window handle from GLFW window {}",
-                    glfwWindowHandle,
+                    "Failed to resolve native platform window handle from SDL window {}",
+                    windowHandle,
                     exception
             ));
         }
@@ -118,12 +121,14 @@ public final class McClient {
         return NO_WINDOW_HANDLE;
     }
 
-    public static void registerTexture(Identifier textureId, DynamicTexture dynamicTexture) {
-        mc().getTextureManager().register(textureId, dynamicTexture);
+    private static long nativeWindowPointer(long windowHandle, String property) {
+        return SDLProperties.SDL_GetPointerProperty(SDLVideo.SDL_GetWindowProperties(windowHandle), property, NO_WINDOW_HANDLE);
     }
 
-    public static void registerTexture(Identifier textureId, AbstractTexture texture) {
-        mc().getTextureManager().register(textureId, texture);
+    /** Makes {@code texture} drawable by its id. The caller keeps it open and closes it. */
+    public static void registerTexture(Identifier textureId, TextureHandle texture) {
+        mc().getTextureManager().registerProvider(textureId, new ExternalTextureProvider(texture, (identifier, directory) -> {
+        }));
     }
 
     public static void releaseTexture(Identifier textureId) {

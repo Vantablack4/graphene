@@ -1,19 +1,17 @@
 package tytoo.grapheneui.internal.input.keyboard;
 
-import org.lwjgl.glfw.GLFW;
-import tytoo.grapheneui.internal.mc.McClient;
+import com.mojang.blaze3d.platform.InputConstants;
+import org.lwjgl.sdl.SDLScancode;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.util.Optional;
 
 final class GrapheneInputLockState {
-    private boolean lockKeyModifiersEnabled;
     private boolean cachedNumLockState;
     private boolean cachedNumLockStateKnown;
 
     GrapheneInputLockState() {
-        ensureLockKeyModifiersEnabled();
         Optional<Boolean> toolkitNumLockState = readToolkitNumLockState();
         if (toolkitNumLockState.isPresent()) {
             cachedNumLockState = toolkitNumLockState.get();
@@ -31,7 +29,7 @@ final class GrapheneInputLockState {
     }
 
     boolean isNumLockEnabled(int modifiers) {
-        boolean numLockModifierSet = (modifiers & GLFW.GLFW_MOD_NUM_LOCK) != 0;
+        boolean numLockModifierSet = (modifiers & InputConstants.MOD_NUM_LOCK) != 0;
         if (numLockModifierSet) {
             cachedNumLockState = true;
             cachedNumLockStateKnown = true;
@@ -53,25 +51,11 @@ final class GrapheneInputLockState {
     }
 
     void updateCachedNumLockState(int keyCode, boolean pressed) {
-        if (!pressed || keyCode != GLFW.GLFW_KEY_NUM_LOCK) {
+        if (!pressed || keyCode != SDLScancode.SDL_SCANCODE_NUMLOCKCLEAR) {
             return;
         }
 
         cachedNumLockState = !cachedNumLockState;
         cachedNumLockStateKnown = true;
-    }
-
-    void ensureLockKeyModifiersEnabled() {
-        if (lockKeyModifiersEnabled) {
-            return;
-        }
-
-        try {
-            long windowHandle = McClient.mc().getWindow().handle();
-            GLFW.glfwSetInputMode(windowHandle, GLFW.GLFW_LOCK_KEY_MODS, GLFW.GLFW_TRUE);
-            lockKeyModifiersEnabled = true;
-        } catch (Exception ignored) {
-            // Lock key modifiers are optional at runtime.
-        }
     }
 }

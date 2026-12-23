@@ -1,9 +1,9 @@
 package tytoo.grapheneui.internal.browser;
 
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -12,7 +12,7 @@ import java.nio.ByteOrder;
 import java.util.concurrent.CompletableFuture;
 
 final class GrapheneBrowserFrameUploader {
-    private static final int BYTES_PER_PIXEL = NativeImage.Format.RGBA.components();
+    private static final int BYTES_PER_PIXEL = GpuFormat.RGBA8_UNORM.blockSize();
     private static final double DIRTY_RECT_FULL_UPLOAD_THRESHOLD = 0.45D;
 
     private final boolean transparent;
@@ -215,7 +215,6 @@ final class GrapheneBrowserFrameUploader {
         RenderSystem.getDevice().createCommandEncoder().writeToTexture(
                 texture,
                 converted,
-                NativeImage.Format.RGBA,
                 0,
                 0,
                 0,
@@ -237,7 +236,6 @@ final class GrapheneBrowserFrameUploader {
         RenderSystem.getDevice().createCommandEncoder().writeToTexture(
                 texture,
                 source,
-                NativeImage.Format.RGBA,
                 0,
                 0,
                 0,
@@ -265,8 +263,7 @@ final class GrapheneBrowserFrameUploader {
                 encoder.writeToTexture(
                         texture,
                         converted,
-                        NativeImage.Format.RGBA,
-                        0,
+                                0,
                         0,
                         clampedRect.x,
                         clampedRect.y,

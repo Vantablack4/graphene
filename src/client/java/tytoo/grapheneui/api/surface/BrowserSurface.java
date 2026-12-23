@@ -29,6 +29,7 @@ import tytoo.grapheneui.internal.url.GrapheneSites;
 import tytoo.grapheneui.internal.cef.GrapheneCefRuntime;
 import tytoo.grapheneui.internal.core.GrapheneCoreServices;
 import tytoo.grapheneui.internal.core.GrapheneStartupPolicy;
+import tytoo.grapheneui.internal.input.keyboard.GrapheneTextInput;
 import tytoo.grapheneui.internal.mc.McWindowScale;
 import tytoo.grapheneui.internal.nativeui.GrapheneNativeSlotRegistry;
 
@@ -83,6 +84,7 @@ public final class BrowserSurface implements AutoCloseable {
     private final CopyOnWriteArrayList<Consumer<BrowserSurfaceHealth>> healthListeners = new CopyOnWriteArrayList<>();
     private volatile BrowserSurfaceHealth health = BrowserSurfaceHealth.STARTING;
     private volatile GrapheneBrowser browser;
+    private volatile BrowserSurfaceInputAdapter typingAdapter;
     private String pendingUrl;
     private BrowserSurfaceSizingState.CssViewport appliedCssViewport;
     private String appliedPlainSizeKey;
@@ -182,6 +184,14 @@ public final class BrowserSurface implements AutoCloseable {
 
     GrapheneBrowser internalBrowser() {
         return browser;
+    }
+
+    void takesTyping(BrowserSurfaceInputAdapter adapter, boolean typing) {
+        if (typing) {
+            typingAdapter = adapter;
+        } else if (typingAdapter == adapter) {
+            typingAdapter = null;
+        }
     }
 
     public GrapheneBridge bridge() {
@@ -606,6 +616,11 @@ public final class BrowserSurface implements AutoCloseable {
             return;
         }
 
+        BrowserSurfaceInputAdapter typing = typingAdapter;
+        if (typing != null) {
+            GrapheneTextInput.start(typing);
+        }
+
         ProfilerFiller profiler = Profiler.get();
         profiler.push("graphene");
         try {
@@ -638,6 +653,11 @@ public final class BrowserSurface implements AutoCloseable {
         }
 
         closed = true;
+        BrowserSurfaceInputAdapter typing = typingAdapter;
+        if (typing != null) {
+            typingAdapter = null;
+            GrapheneTextInput.stop(typing);
+        }
         services.surfaceManager().unregister(this);
         nativeSlots.close();
         loadListenerScope.close();

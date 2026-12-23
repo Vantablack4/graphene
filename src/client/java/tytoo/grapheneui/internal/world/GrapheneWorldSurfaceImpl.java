@@ -2,7 +2,7 @@ package tytoo.grapheneui.internal.world;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -388,7 +388,7 @@ final class GrapheneWorldSurfaceImpl implements GrapheneWorldSurface {
         return new RenderCandidate(this, renderState, cameraPosition, distanceSquared, geometry, quadSide);
     }
 
-    void submitRenderCandidate(LevelRenderContext context, RenderCandidate candidate) {
+    void submitRenderCandidate(LevelSubmitContext context, RenderCandidate candidate) {
         if (closed.get()) {
             return;
         }
@@ -407,7 +407,7 @@ final class GrapheneWorldSurfaceImpl implements GrapheneWorldSurface {
                     candidate.renderState.position.y - candidate.cameraPosition.y,
                     candidate.renderState.position.z - candidate.cameraPosition.z
             );
-            poseStack.mulPose(new Quaternionf(candidate.geometry.rotation));
+            poseStack.rotate(candidate.geometry.rotation);
             context.submitNodeCollector().submitCustomGeometry(
                     poseStack,
                     renderType,

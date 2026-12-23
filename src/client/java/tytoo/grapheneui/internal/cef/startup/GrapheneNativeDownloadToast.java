@@ -2,9 +2,9 @@ package tytoo.grapheneui.internal.cef.startup;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import org.jspecify.annotations.NonNull;
@@ -40,7 +40,7 @@ public final class GrapheneNativeDownloadToast implements Toast {
             return;
         }
 
-        ToastManager toastManager = McClient.mc().getToastManager();
+        ToastManager toastManager = McClient.mc().gui.toastManager();
         if (toastManager.getToast(GrapheneNativeDownloadToast.class, TOKEN) == null) {
             toastManager.addToast(new GrapheneNativeDownloadToast(state));
         }
@@ -58,7 +58,7 @@ public final class GrapheneNativeDownloadToast implements Toast {
 
     @Override
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, @NonNull Font font, long fullyVisibleForMs) {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND_SPRITE, 0, 0, WIDTH, HEIGHT);
+        graphics.blitSprite(GuiPipeline.TEXTURED, BACKGROUND_SPRITE, 0, 0, WIDTH, HEIGHT);
         graphics.text(font, GrapheneStartupText.DOWNLOADING, TEXT_LEFT, TITLE_TOP, TITLE_COLOR, false);
         graphics.text(font, GrapheneStartupText.downloadProgress(state), TEXT_LEFT, DETAIL_TOP, DETAIL_COLOR, false);
 

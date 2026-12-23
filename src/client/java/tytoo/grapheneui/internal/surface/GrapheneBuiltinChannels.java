@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import org.cef.browser.CefBrowser;
@@ -80,7 +81,11 @@ public final class GrapheneBuiltinChannels {
 
         try {
             minecraft.getSoundManager().play(
-                    SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(identifier), pitch, volume)
+                    SimpleSoundInstance.forUI(
+                            Holder.direct(SoundEvent.createVariableRangeEvent(identifier)),
+                            pitch,
+                            volume
+                    )
             );
         } catch (RuntimeException exception) {
             LOGGER.debug("Graphene could not play page sound {}", identifier, exception);

@@ -122,7 +122,7 @@ public final class BridgeCallerClientGameTest implements FabricClientGameTest {
 
     private static void waitForCall(ClientGameTestContext context, String channel, String failure) {
         try {
-            context.waitFor(client -> client.screen instanceof BridgeCallerScreen screen && screen.calls(channel) > 0, PAGE_TIMEOUT_TICKS);
+            context.waitFor(client -> client.gui.screen() instanceof BridgeCallerScreen screen && screen.calls(channel) > 0, PAGE_TIMEOUT_TICKS);
         } catch (AssertionError timeout) {
             BridgeCallerScreen screen = screen(context);
             throw new AssertionError(failure + "; url=" + (screen == null ? null : screen.currentUrl()), timeout);
@@ -130,7 +130,7 @@ public final class BridgeCallerClientGameTest implements FabricClientGameTest {
     }
 
     private static BridgeCallerScreen screen(ClientGameTestContext context) {
-        return context.computeOnClient(client -> client.screen instanceof BridgeCallerScreen screen ? screen : null);
+        return context.computeOnClient(client -> client.gui.screen() instanceof BridgeCallerScreen screen ? screen : null);
     }
 
     private static void expect(List<String> failures, boolean condition, String failure) {

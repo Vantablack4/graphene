@@ -1,7 +1,8 @@
 package tytoo.grapheneui.internal.input.keyboard;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import org.cef.input.CefKeyEvent;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLScancode;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -10,56 +11,41 @@ import java.util.Set;
 import java.util.function.IntUnaryOperator;
 
 final class GrapheneWindowsKeyEventPlatformResolver implements GrapheneKeyEventPlatformResolver {
-    private static final int[][] GLFW_SCAN_CODE_PREFERRED_KEYS = {
-            {GLFW.GLFW_KEY_BACKSPACE},
-            {GLFW.GLFW_KEY_KP_4},
-            {GLFW.GLFW_KEY_KP_8},
-            {GLFW.GLFW_KEY_KP_6},
-            {GLFW.GLFW_KEY_KP_2},
-            {GLFW.GLFW_KEY_PRINT_SCREEN},
-            {GLFW.GLFW_KEY_SCROLL_LOCK},
-            {GLFW.GLFW_KEY_CAPS_LOCK},
-            {GLFW.GLFW_KEY_NUM_LOCK},
-            {GLFW.GLFW_KEY_PAUSE},
-            {GLFW.GLFW_KEY_INSERT}
-    };
-
     private static final int[][] REMAPPED_WINDOWS_SCAN_CODES = {
-            {GLFW.GLFW_KEY_LEFT_CONTROL, 29},
-            {GLFW.GLFW_KEY_RIGHT_CONTROL, 29},
-            {GLFW.GLFW_KEY_DELETE, 83},
-            {GLFW.GLFW_KEY_LEFT, 75},
-            {GLFW.GLFW_KEY_DOWN, 80},
-            {GLFW.GLFW_KEY_UP, 72},
-            {GLFW.GLFW_KEY_RIGHT, 77},
-            {GLFW.GLFW_KEY_PAGE_DOWN, 81},
-            {GLFW.GLFW_KEY_PAGE_UP, 73},
-            {GLFW.GLFW_KEY_END, 79},
-            {GLFW.GLFW_KEY_HOME, 71},
-            {GLFW.GLFW_KEY_ENTER, 28},
-            {GLFW.GLFW_KEY_KP_ENTER, 28}
+            {SDLScancode.SDL_SCANCODE_LCTRL, 29},
+            {SDLScancode.SDL_SCANCODE_RCTRL, 29},
+            {SDLScancode.SDL_SCANCODE_DELETE, 83},
+            {SDLScancode.SDL_SCANCODE_LEFT, 75},
+            {SDLScancode.SDL_SCANCODE_DOWN, 80},
+            {SDLScancode.SDL_SCANCODE_UP, 72},
+            {SDLScancode.SDL_SCANCODE_RIGHT, 77},
+            {SDLScancode.SDL_SCANCODE_PAGEDOWN, 81},
+            {SDLScancode.SDL_SCANCODE_PAGEUP, 73},
+            {SDLScancode.SDL_SCANCODE_END, 79},
+            {SDLScancode.SDL_SCANCODE_HOME, 71},
+            {SDLScancode.SDL_SCANCODE_RETURN, 28},
+            {SDLScancode.SDL_SCANCODE_KP_ENTER, 28}
     };
 
     private static final int[][] WINDOWS_EXTENDED_KEYS = {
-            {GLFW.GLFW_KEY_RIGHT_ALT},
-            {GLFW.GLFW_KEY_RIGHT_CONTROL},
-            {GLFW.GLFW_KEY_INSERT},
-            {GLFW.GLFW_KEY_DELETE},
-            {GLFW.GLFW_KEY_HOME},
-            {GLFW.GLFW_KEY_END},
-            {GLFW.GLFW_KEY_PAGE_UP},
-            {GLFW.GLFW_KEY_PAGE_DOWN},
-            {GLFW.GLFW_KEY_UP},
-            {GLFW.GLFW_KEY_DOWN},
-            {GLFW.GLFW_KEY_LEFT},
-            {GLFW.GLFW_KEY_RIGHT},
-            {GLFW.GLFW_KEY_KP_ENTER},
-            {GLFW.GLFW_KEY_KP_DIVIDE},
-            {GLFW.GLFW_KEY_NUM_LOCK},
-            {GLFW.GLFW_KEY_PRINT_SCREEN}
+            {SDLScancode.SDL_SCANCODE_RALT},
+            {SDLScancode.SDL_SCANCODE_RCTRL},
+            {SDLScancode.SDL_SCANCODE_INSERT},
+            {SDLScancode.SDL_SCANCODE_DELETE},
+            {SDLScancode.SDL_SCANCODE_HOME},
+            {SDLScancode.SDL_SCANCODE_END},
+            {SDLScancode.SDL_SCANCODE_PAGEUP},
+            {SDLScancode.SDL_SCANCODE_PAGEDOWN},
+            {SDLScancode.SDL_SCANCODE_UP},
+            {SDLScancode.SDL_SCANCODE_DOWN},
+            {SDLScancode.SDL_SCANCODE_LEFT},
+            {SDLScancode.SDL_SCANCODE_RIGHT},
+            {SDLScancode.SDL_SCANCODE_KP_ENTER},
+            {SDLScancode.SDL_SCANCODE_KP_DIVIDE},
+            {SDLScancode.SDL_SCANCODE_NUMLOCKCLEAR},
+            {SDLScancode.SDL_SCANCODE_PRINTSCREEN}
     };
 
-    private static final Set<Integer> GLFW_SCAN_CODE_PREFERRED_KEY_SET = createSetByFirstColumn(GLFW_SCAN_CODE_PREFERRED_KEYS);
     private static final Map<Integer, Integer> REMAPPED_WINDOWS_SCAN_CODE_BY_KEY = createByFirstColumn(REMAPPED_WINDOWS_SCAN_CODES);
     private static final Set<Integer> WINDOWS_EXTENDED_KEY_SET = createSetByFirstColumn(WINDOWS_EXTENDED_KEYS);
 
@@ -71,10 +57,6 @@ final class GrapheneWindowsKeyEventPlatformResolver implements GrapheneKeyEventP
 
     GrapheneWindowsKeyEventPlatformResolver(IntUnaryOperator layoutKeyCodeByScanCode) {
         this.layoutKeyCodeByScanCode = layoutKeyCodeByScanCode;
-    }
-
-    private static boolean isGlfwScanCodePreferredKey(int keyCode) {
-        return GLFW_SCAN_CODE_PREFERRED_KEY_SET.contains(keyCode);
     }
 
     private static int remapWindowsScanCode(int keyCode) {
@@ -104,37 +86,20 @@ final class GrapheneWindowsKeyEventPlatformResolver implements GrapheneKeyEventP
     }
 
     @Override
-    public int resolveScanCode(int keyCode, int scanCode) {
-        if (isGlfwScanCodePreferredKey(keyCode)) {
-            int glfwScanCode = GLFW.glfwGetKeyScancode(keyCode);
-            if (glfwScanCode > 0) {
-                return glfwScanCode;
-            }
-        }
-
+    public int resolveScanCode(int keyCode) {
         int remappedScanCode = remapWindowsScanCode(keyCode);
-        if (remappedScanCode != 0) {
-            return remappedScanCode;
-        }
-
-        return scanCode;
+        return remappedScanCode != 0 ? remappedScanCode : GrapheneNativeScanCodes.windows(keyCode);
     }
 
     /**
-     * GLFW names a key after its place on a US keyboard, but Windows virtual keys follow the layout: on a Turkish Q
-     * keyboard GLFW's "=" key is VK_OEM_MINUS. Chromium turns the virtual key back into {@code KeyboardEvent.key} with
+     * SDL names a key after its place on a US keyboard, but Windows virtual keys follow the layout: on a Turkish Q
+     * keyboard SDL's "=" key is VK_OEM_MINUS. Chromium turns the virtual key back into {@code KeyboardEvent.key} with
      * the layout, so one taken from the US place reached a page as another key, or as "Unidentified".
      */
     @Override
     public int resolveLayoutKeyCode(int keyCode, int scanCode) {
-        boolean typesCharacter = keyCode >= GLFW.GLFW_KEY_SPACE && keyCode <= GLFW.GLFW_KEY_WORLD_2;
-        if (!typesCharacter) {
-            return 0;
-        }
-
-        // a key pressed by code (a test, a macro) comes without a scan code
-        int layoutScanCode = scanCode > 0 ? scanCode : GLFW.glfwGetKeyScancode(keyCode);
-        return layoutScanCode > 0 ? layoutKeyCodeByScanCode.applyAsInt(layoutScanCode) : 0;
+        boolean typesCharacter = keyCode == SDLScancode.SDL_SCANCODE_SPACE || GrapheneKeyboardMappings.isLayoutDependentKey(keyCode);
+        return typesCharacter && scanCode > 0 ? layoutKeyCodeByScanCode.applyAsInt(scanCode) : 0;
     }
 
     @Override
@@ -162,10 +127,10 @@ final class GrapheneWindowsKeyEventPlatformResolver implements GrapheneKeyEventP
 
     @Override
     public int sanitizeCharEventModifiers(int modifiers, boolean rightAltPressed) {
-        boolean hasControlModifier = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
-        boolean hasAltModifier = (modifiers & GLFW.GLFW_MOD_ALT) != 0;
+        boolean hasControlModifier = (modifiers & InputConstants.MOD_CONTROL) != 0;
+        boolean hasAltModifier = (modifiers & InputConstants.MOD_ALT) != 0;
         if (rightAltPressed && hasControlModifier && hasAltModifier) {
-            return modifiers & ~(GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT);
+            return modifiers & ~(InputConstants.MOD_CONTROL | InputConstants.MOD_ALT);
         }
 
         return modifiers;

@@ -1,7 +1,5 @@
 package tytoo.grapheneui.internal.cef.startup;
 
-import net.minecraft.util.Mth;
-
 import java.util.Objects;
 
 public final class GrapheneNativeDownloadState {
@@ -42,7 +40,7 @@ public final class GrapheneNativeDownloadState {
             return;
         }
 
-        progress = Mth.clamp(percent / 100.0F, 0.0F, 1.0F);
+        progress = Math.clamp(percent / 100.0F, 0.0F, 1.0F);
     }
 
     public void markPostDownloadWork() {

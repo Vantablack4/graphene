@@ -3,9 +3,7 @@ package tytoo.grapheneui.internal.nativeui;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
-import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
 import net.minecraft.util.Mth;
@@ -17,30 +15,24 @@ import org.joml.Vector3f;
  * its texture's own colours ({@code light: "front"}).
  */
 public final class GrapheneFrontLitEntityRenderer extends PictureInPictureRenderer<GrapheneFrontLitEntityState> {
-    public GrapheneFrontLitEntityRenderer(MultiBufferSource.BufferSource bufferSource) {
-        super(bufferSource);
-    }
-
     @Override
     public Class<GrapheneFrontLitEntityState> getRenderStateClass() {
         return GrapheneFrontLitEntityState.class;
     }
 
     @Override
-    protected void renderToTexture(GrapheneFrontLitEntityState state, PoseStack pose) {
+    protected void renderToTexture(GrapheneFrontLitEntityState state, PoseStack pose, SubmitNodeCollector submits) {
         Minecraft minecraft = Minecraft.getInstance();
-        minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.ENTITY_IN_UI);
+        minecraft.gameRenderer.lighting().setupFor(Lighting.Entry.ENTITY_IN_UI);
         // The inventory's lights shine from above (GUI y grows downwards), so what faces the viewer is shaded as
         // what faces up.
         Matrix3f normal = pose.last().normal();
         normal.set(new Matrix3f().rotationX(Mth.HALF_PI).mul(normal));
         Vector3f translation = state.translation();
         pose.translate(translation.x, translation.y, translation.z);
-        pose.mulPose(state.rotation());
-        FeatureRenderDispatcher features = minecraft.gameRenderer.getFeatureRenderDispatcher();
-        EntityRenderDispatcher entities = minecraft.getEntityRenderDispatcher();
-        entities.submit(state.renderState(), new CameraRenderState(), 0.0, 0.0, 0.0, pose, features.getSubmitNodeStorage());
-        features.renderAllFeatures();
+        pose.rotate(state.rotation());
+        minecraft.getEntityRenderDispatcher()
+                .submit(state.renderState(), new CameraRenderState(), 0.0, 0.0, 0.0, pose, submits);
     }
 
     /** The entity's origin is measured from the middle of its box, as the inventory measures it. */

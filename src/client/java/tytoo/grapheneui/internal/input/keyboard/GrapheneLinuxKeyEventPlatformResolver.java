@@ -1,6 +1,7 @@
 package tytoo.grapheneui.internal.input.keyboard;
 
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
+import org.lwjgl.sdl.SDLScancode;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -19,33 +20,33 @@ final class GrapheneLinuxKeyEventPlatformResolver implements GrapheneKeyEventPla
     private static final int XK_DELETE = 0xFFFF;
 
     private static final int[][] LINUX_NATIVE_KEY_CODES = {
-            {GLFW.GLFW_KEY_BACKSPACE, XK_BACK_SPACE},
-            {GLFW.GLFW_KEY_DELETE, XK_DELETE},
-            {GLFW.GLFW_KEY_DOWN, XK_DOWN},
-            {GLFW.GLFW_KEY_ENTER, XK_RETURN},
-            {GLFW.GLFW_KEY_KP_ENTER, XK_RETURN},
-            {GLFW.GLFW_KEY_ESCAPE, XK_ESCAPE},
-            {GLFW.GLFW_KEY_LEFT, XK_LEFT},
-            {GLFW.GLFW_KEY_RIGHT, XK_RIGHT},
-            {GLFW.GLFW_KEY_TAB, XK_TAB},
-            {GLFW.GLFW_KEY_UP, XK_UP}
+            {SDLScancode.SDL_SCANCODE_BACKSPACE, XK_BACK_SPACE},
+            {SDLScancode.SDL_SCANCODE_DELETE, XK_DELETE},
+            {SDLScancode.SDL_SCANCODE_DOWN, XK_DOWN},
+            {SDLScancode.SDL_SCANCODE_RETURN, XK_RETURN},
+            {SDLScancode.SDL_SCANCODE_KP_ENTER, XK_RETURN},
+            {SDLScancode.SDL_SCANCODE_ESCAPE, XK_ESCAPE},
+            {SDLScancode.SDL_SCANCODE_LEFT, XK_LEFT},
+            {SDLScancode.SDL_SCANCODE_RIGHT, XK_RIGHT},
+            {SDLScancode.SDL_SCANCODE_TAB, XK_TAB},
+            {SDLScancode.SDL_SCANCODE_UP, XK_UP}
     };
     private static final Map<Integer, Integer> LINUX_NATIVE_KEY_CODES_BY_KEY = createByFirstColumn(LINUX_NATIVE_KEY_CODES);
     private static final int[][] CONTROL_SHIFTED_KEY_CODES = {
-            {GLFW.GLFW_KEY_2, 0},
-            {GLFW.GLFW_KEY_6, 0x1E},
-            {GLFW.GLFW_KEY_MINUS, 0x1F}
+            {SDLScancode.SDL_SCANCODE_2, 0},
+            {SDLScancode.SDL_SCANCODE_6, 0x1E},
+            {SDLScancode.SDL_SCANCODE_MINUS, 0x1F}
     };
     private static final int[][] CONTROL_UNSHIFTED_KEY_CODES = {
-            {GLFW.GLFW_KEY_LEFT_BRACKET, 0x1B},
-            {GLFW.GLFW_KEY_BACKSLASH, 0x1C},
-            {GLFW.GLFW_KEY_RIGHT_BRACKET, 0x1D},
-            {GLFW.GLFW_KEY_ENTER, 0x0A},
-            {GLFW.GLFW_KEY_KP_ENTER, 0x0A}
+            {SDLScancode.SDL_SCANCODE_LEFTBRACKET, 0x1B},
+            {SDLScancode.SDL_SCANCODE_BACKSLASH, 0x1C},
+            {SDLScancode.SDL_SCANCODE_RIGHTBRACKET, 0x1D},
+            {SDLScancode.SDL_SCANCODE_RETURN, 0x0A},
+            {SDLScancode.SDL_SCANCODE_KP_ENTER, 0x0A}
     };
     private static final int[][] ENTER_KEYS = {
-            {GLFW.GLFW_KEY_ENTER},
-            {GLFW.GLFW_KEY_KP_ENTER}
+            {SDLScancode.SDL_SCANCODE_RETURN},
+            {SDLScancode.SDL_SCANCODE_KP_ENTER}
     };
     private static final Map<Integer, Integer> CONTROL_SHIFTED_BY_KEY = createByFirstColumn(CONTROL_SHIFTED_KEY_CODES);
     private static final Map<Integer, Integer> CONTROL_UNSHIFTED_BY_KEY = createByFirstColumn(CONTROL_UNSHIFTED_KEY_CODES);
@@ -82,8 +83,8 @@ final class GrapheneLinuxKeyEventPlatformResolver implements GrapheneKeyEventPla
     }
 
     private static char getControlCharacter(int keyCode, boolean shift) {
-        if (keyCode >= GLFW.GLFW_KEY_A && keyCode <= GLFW.GLFW_KEY_Z) {
-            return (char) (keyCode - GLFW.GLFW_KEY_A + 1);
+        if (keyCode >= SDLScancode.SDL_SCANCODE_A && keyCode <= SDLScancode.SDL_SCANCODE_Z) {
+            return (char) (keyCode - SDLScancode.SDL_SCANCODE_A + 1);
         }
 
         Map<Integer, Integer> controlMap = shift ? CONTROL_SHIFTED_BY_KEY : CONTROL_UNSHIFTED_BY_KEY;
@@ -125,7 +126,7 @@ final class GrapheneLinuxKeyEventPlatformResolver implements GrapheneKeyEventPla
 
     @Override
     public boolean isSystemKey(int modifiers) {
-        return (modifiers & GLFW.GLFW_MOD_ALT) != 0;
+        return (modifiers & InputConstants.MOD_ALT) != 0;
     }
 
     @Override
@@ -135,8 +136,8 @@ final class GrapheneLinuxKeyEventPlatformResolver implements GrapheneKeyEventPla
 
     @Override
     public char getRawEventCharacter(int keyCode, char unmodifiedCharacter, int modifiers) {
-        if (hasModifier(modifiers, GLFW.GLFW_MOD_CONTROL)) {
-            return getControlCharacter(keyCode, hasModifier(modifiers, GLFW.GLFW_MOD_SHIFT));
+        if (hasModifier(modifiers, InputConstants.MOD_CONTROL)) {
+            return getControlCharacter(keyCode, hasModifier(modifiers, InputConstants.MOD_SHIFT));
         }
 
         return unmodifiedCharacter;
@@ -144,10 +145,10 @@ final class GrapheneLinuxKeyEventPlatformResolver implements GrapheneKeyEventPla
 
     @Override
     public int sanitizeCharEventModifiers(int modifiers, boolean rightAltPressed) {
-        if (!rightAltPressed || !hasModifier(modifiers, GLFW.GLFW_MOD_ALT)) {
+        if (!rightAltPressed || !hasModifier(modifiers, InputConstants.MOD_ALT)) {
             return modifiers;
         }
 
-        return modifiers & ~(GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT);
+        return modifiers & ~(InputConstants.MOD_CONTROL | InputConstants.MOD_ALT);
     }
 }

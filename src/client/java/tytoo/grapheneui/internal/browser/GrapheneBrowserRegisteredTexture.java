@@ -1,39 +1,26 @@
 package tytoo.grapheneui.internal.browser;
 
-import com.mojang.blaze3d.textures.GpuSampler;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.renderer.texture.TextureHandle;
 
 import java.util.Objects;
 import java.util.function.Supplier;
 
-final class GrapheneBrowserRegisteredTexture extends AbstractTexture {
-    private final GrapheneBrowserGpuTexture source;
-    private final Supplier<GpuSampler> samplerSupplier;
-
-    GrapheneBrowserRegisteredTexture(GrapheneBrowserGpuTexture source, Supplier<GpuSampler> samplerSupplier) {
-        this.source = Objects.requireNonNull(source, "source");
-        this.samplerSupplier = Objects.requireNonNull(samplerSupplier, "samplerSupplier");
+/** The browser's current texture under its id. {@link GrapheneBrowserGpuTexture} owns the GPU texture and closes it. */
+record GrapheneBrowserRegisteredTexture(GrapheneBrowserGpuTexture source, Supplier<GpuSampler> samplerSupplier) implements TextureHandle {
+    GrapheneBrowserRegisteredTexture {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(samplerSupplier, "samplerSupplier");
     }
 
     @Override
-    public GpuTexture getTexture() {
-        return source.texture();
-    }
-
-    @Override
-    public GpuTextureView getTextureView() {
+    public GpuTextureView textureView() {
         return source.view();
     }
 
     @Override
-    public GpuSampler getSampler() {
+    public GpuSampler sampler() {
         return samplerSupplier.get();
-    }
-
-    @Override
-    public void close() {
-        // The owning GrapheneBrowserGpuTexture controls the real GPU texture lifetime.
     }
 }

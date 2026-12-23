@@ -89,12 +89,12 @@ public class GraphenePageScreen extends Screen {
      */
     public static void openWhenReady(Minecraft minecraft, Screen next) {
         Objects.requireNonNull(minecraft, "minecraft");
-        if (minecraft.screen instanceof GraphenePageScreen current) {
+        if (minecraft.gui.screen() instanceof GraphenePageScreen current) {
             current.openWhenReady(next);
             return;
         }
 
-        minecraft.setScreen(next);
+        minecraft.gui.setScreen(next);
     }
 
     /**
@@ -108,8 +108,8 @@ public class GraphenePageScreen extends Screen {
      */
     public void openWhenReady(Screen next) {
         Objects.requireNonNull(next, "next");
-        if (minecraft.screen != this || webView == null) {
-            minecraft.setScreen(next);
+        if (minecraft.gui.screen() != this || webView == null) {
+            minecraft.gui.setScreen(next);
             return;
         }
 
@@ -136,7 +136,7 @@ public class GraphenePageScreen extends Screen {
             nextPage.setUnderlay(new GraphenePageUnderlay(outgoing, lastFrame));
         }
 
-        minecraft.setScreen(next);
+        minecraft.gui.setScreen(next);
     }
 
     private void setUnderlay(GraphenePageUnderlay newUnderlay) {
@@ -273,7 +273,7 @@ public class GraphenePageScreen extends Screen {
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 
     @Override
@@ -286,9 +286,9 @@ public class GraphenePageScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(@NonNull GuiGraphicsExtractor graphics) {
         if (background == GraphenePageBackground.VANILLA) {
-            super.extractBackground(graphics, mouseX, mouseY, partialTick);
+            super.extractBackground(graphics);
             return;
         }
 
@@ -298,14 +298,14 @@ public class GraphenePageScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics) {
         GraphenePageUnderlay activeUnderlay = underlay;
         if (activeUnderlay != null
                 && !activeUnderlay.draw(graphics, webView == null ? null : webView.getSurface())) {
             underlay = null;
         }
 
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     @Override

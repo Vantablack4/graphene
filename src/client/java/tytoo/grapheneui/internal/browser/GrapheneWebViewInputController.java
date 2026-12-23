@@ -1,8 +1,8 @@
 package tytoo.grapheneui.internal.browser;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.glfw.GLFW;
 import tytoo.grapheneui.api.bridge.GrapheneBridge;
 import tytoo.grapheneui.internal.input.GrapheneInputModifierUtil;
 import tytoo.grapheneui.internal.input.keyboard.GrapheneKeyboardInputBridge;
@@ -16,8 +16,8 @@ public final class GrapheneWebViewInputController {
     private static final double ZOOM_LEVEL_STEP = 0.2D;
     private static final double MIN_ZOOM_LEVEL = -10.0D;
     private static final double MAX_ZOOM_LEVEL = 10.0D;
-    private static final int FIRST_SIDE_MOUSE_BUTTON = GLFW.GLFW_MOUSE_BUTTON_4;
-    private static final int LAST_SIDE_MOUSE_BUTTON = GLFW.GLFW_MOUSE_BUTTON_8;
+    private static final int FIRST_SIDE_MOUSE_BUTTON = InputConstants.MOUSE_BUTTON_4;
+    private static final int LAST_SIDE_MOUSE_BUTTON = InputConstants.MOUSE_BUTTON_8;
     private static final String MOUSE_SIDE_BUTTON_CHANNEL = "graphene:mouse:button";
 
     private final GrapheneBrowser browser;
@@ -82,7 +82,7 @@ public final class GrapheneWebViewInputController {
     }
 
     public void onMouseClicked(int button, boolean isDoubleClick, Point browserPoint) {
-        primaryPointerButtonDown = button == 0;
+        primaryPointerButtonDown = button == InputConstants.MOUSE_BUTTON_LEFT;
         int currentClickCount = resolveClickCount(button, isDoubleClick);
         pressedButton = button;
         pressedClickCount = currentClickCount;
@@ -92,7 +92,7 @@ public final class GrapheneWebViewInputController {
     }
 
     public boolean onMouseReleased(int button, Point browserPoint) {
-        if (button == 0) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             primaryPointerButtonDown = false;
         }
 
@@ -100,7 +100,7 @@ public final class GrapheneWebViewInputController {
         int cefModifiers = GrapheneInputModifierUtil.toCefCommonModifiers(modifiers);
 
         if (!focusUtil.isFocused()) {
-            if (button == 0) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 browser.cancelActiveDrag();
             }
             return false;
@@ -109,7 +109,7 @@ public final class GrapheneWebViewInputController {
         emitSideMouseButtonEvent(button, false);
         int releaseClickCount = button == pressedButton ? pressedClickCount : 1;
         browser.mouseInteracted(browserPoint.x, browserPoint.y, modifiers, button, false, releaseClickCount);
-        if (button == 0) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             browser.dragCompleted(browserPoint.x, browserPoint.y, cefModifiers);
         }
         if (button == pressedButton) {
@@ -162,27 +162,28 @@ public final class GrapheneWebViewInputController {
     }
 
     public void onKeyPressed(KeyEvent keyEvent) {
-        onKeyPressed(keyEvent.key(), keyEvent.scancode(), keyEvent.modifiers());
+        onKeyPressed(keyEvent.key(), keyEvent.keycode(), keyEvent.modifiers());
     }
 
     public void onKeyReleased(KeyEvent keyEvent) {
-        onKeyReleased(keyEvent.key(), keyEvent.scancode(), keyEvent.modifiers());
+        onKeyReleased(keyEvent.key(), keyEvent.keycode(), keyEvent.modifiers());
     }
 
-    public void onKeyPressed(int keyCode, int scanCode, int modifiers) {
-        if (shouldBlockShortcut(keyCode, modifiers)) {
+    public void onKeyPressed(int keyCode, int layoutKeyCode, int modifiers) {
+        onKeyEvent(keyCode, layoutKeyCode, modifiers, true);
+    }
+
+    public void onKeyReleased(int keyCode, int layoutKeyCode, int modifiers) {
+        onKeyEvent(keyCode, layoutKeyCode, modifiers, false);
+    }
+
+    private void onKeyEvent(int keyCode, int layoutKeyCode, int modifiers, boolean pressed) {
+        int systemModifiers = GrapheneInputModifierUtil.withSystemControl(modifiers);
+        if (shouldBlockShortcut(keyCode, systemModifiers)) {
             return;
         }
 
-        browser.keyEventByKeyCode(keyCode, scanCode, modifiers, true);
-    }
-
-    public void onKeyReleased(int keyCode, int scanCode, int modifiers) {
-        if (shouldBlockShortcut(keyCode, modifiers)) {
-            return;
-        }
-
-        browser.keyEventByKeyCode(keyCode, scanCode, modifiers, false);
+        browser.keyEventByKeyCode(keyCode, layoutKeyCode, systemModifiers, pressed);
     }
 
     public void onCharacterTyped(CharacterEvent characterEvent) {
@@ -254,8 +255,9 @@ public final class GrapheneWebViewInputController {
         return button >= FIRST_SIDE_MOUSE_BUTTON && button <= LAST_SIDE_MOUSE_BUTTON;
     }
 
-    private String sideMouseButtonPayload(int button, boolean pressed) {
-        return "{\"button\":" + button + ",\"pressed\":" + pressed + "}";
+    /** Pages know the side buttons as 3 (back), 4 (forward) and up; Minecraft counts from 1, so there they are 4 and up. */
+    static String sideMouseButtonPayload(int button, boolean pressed) {
+        return "{\"button\":" + (button - 1) + ",\"pressed\":" + pressed + "}";
     }
 
     private int currentCefModifiers() {

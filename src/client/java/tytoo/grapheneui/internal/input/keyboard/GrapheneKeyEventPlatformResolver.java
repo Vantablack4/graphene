@@ -27,7 +27,7 @@ interface GrapheneKeyEventPlatformResolver {
             return scanCode;
         }
 
-        int mappedKeyCode = GrapheneKeyboardMappings.windowsVkFromGlfw(keyCode);
+        int mappedKeyCode = GrapheneKeyboardMappings.windowsVkFromKey(keyCode);
         if (mappedKeyCode != 0) {
             return mappedKeyCode;
         }
@@ -47,8 +47,9 @@ interface GrapheneKeyEventPlatformResolver {
         return pressed ? CefKeyEvent.KEYEVENT_RAWKEYDOWN : CefKeyEvent.KEYEVENT_KEYUP;
     }
 
-    default int resolveScanCode(int keyCode, int scanCode) {
-        return scanCode;
+    /** The scan code this system gives the key; 0 when it has none. */
+    default int resolveScanCode(int keyCode) {
+        return GrapheneNativeScanCodes.x11(keyCode);
     }
 
     /**

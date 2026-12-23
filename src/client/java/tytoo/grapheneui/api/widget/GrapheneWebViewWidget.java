@@ -159,7 +159,9 @@ public class GrapheneWebViewWidget extends AbstractWidget implements Closeable {
     }
 
     @Override
-    protected void extractWidgetRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(@NonNull GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         if (!surface.tryCreateBrowser()) {
             if (surface.isStarting() || surface.hasFailed()) {
                 drawStartupPlaceholder(graphics);

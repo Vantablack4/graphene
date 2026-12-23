@@ -10,6 +10,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -21,6 +22,7 @@ import tytoo.grapheneui.api.hud.HudButton;
 import tytoo.grapheneui.api.hud.HudCanvas;
 import tytoo.grapheneui.api.hud.HudColors;
 import tytoo.grapheneui.api.hud.HudKey;
+import tytoo.grapheneui.internal.mixin.MouseHandlerAccessor;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -186,14 +188,14 @@ public class RadialScreen extends Screen implements HidesGameHud {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         graphics.fill(0, 0, width, height, SHADE);
     }
 
     // ----- drawing -----
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         HudCanvas canvas = HudCanvas.of(graphics);
         Dial dial = dial(canvas.width(), canvas.height());
         layWords(canvas, dial.ring());
@@ -329,7 +331,7 @@ public class RadialScreen extends Screen implements HidesGameHud {
         double cy = dial.cy();
         boolean button = menu.centre() != null;
         boolean over = button && overHub(cursorX(), cursorY(), dial);
-        boolean down = over && Minecraft.getInstance().mouseHandler.isLeftPressed();
+        boolean down = over && leftPressed();
         canvas.rects(shape.seat(), cx, cy, HudColors.OUTLINE);
         canvas.rects(shape.edge(), cx, cy, HudColors.OUTLINE);
         canvas.rects(shape.face(), cx, cy, down ? HudColors.TRACK : over ? HudColors.PANEL : HudColors.HOLLOW);
@@ -379,7 +381,7 @@ public class RadialScreen extends Screen implements HidesGameHud {
         int widest = 0;
         for (RadialMenu.Action action : menu.actions()) {
             HudKey key = action.key() == 0 ? null
-                    : HudKey.label(InputConstants.Type.KEYSYM.getOrCreate(action.key()).getDisplayName());
+                    : HudKey.label(InputConstants.Type.KEYBOARD.getOrCreate(action.key()).getDisplayName());
             keys.add(key);
             widest = Math.max(widest, buttonWide(canvas, key, action.label()));
         }
@@ -434,7 +436,7 @@ public class RadialScreen extends Screen implements HidesGameHud {
             double mouseX, double mouseY) {
         HudArea area = new HudArea((int) x, (int) y, buttonWide(canvas, key, label), BUTTON_TALL * UNIT);
         boolean over = contains(area, mouseX, mouseY);
-        int sunk = HudButton.draw(canvas, area, over, over && Minecraft.getInstance().mouseHandler.isLeftPressed());
+        int sunk = HudButton.draw(canvas, area, over, over && leftPressed());
         double textX = area.x() + 5 * UNIT;
         if (key != null) {
             key.draw(canvas, area.x() + 3 * UNIT, area.y() + 3 * UNIT + sunk);
@@ -507,6 +509,11 @@ public class RadialScreen extends Screen implements HidesGameHud {
         return toDesign(client.mouseHandler.getScaledYPos(client.getWindow()));
     }
 
+    private static boolean leftPressed() {
+        MouseButtonInfo held = ((MouseHandlerAccessor) Minecraft.getInstance().mouseHandler).graphene$activeButton();
+        return held != null && held.button() == InputConstants.MOUSE_BUTTON_LEFT;
+    }
+
     private void focus(int slot) {
         if (focused == slot) return;
         focused = slot;
@@ -541,7 +548,7 @@ public class RadialScreen extends Screen implements HidesGameHud {
         if (choice.equals(asked) && Util.getMillis() < askedUntil) return false;
         asked = choice;
         askedUntil = Util.getMillis() + ANSWER_WAIT_MILLIS;
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
         return true;
     }
 

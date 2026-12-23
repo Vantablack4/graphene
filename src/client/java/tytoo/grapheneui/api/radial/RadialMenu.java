@@ -18,7 +18,7 @@ import java.util.Set;
  */
 public record RadialMenu(Component title, List<RadialEntry> entries, List<Action> actions, Component status,
         boolean statusBad, String focus, boolean quiet, Action centre) {
-    /** A button under the wheel. {@code key} is a GLFW key code that does the same, or 0 for none. */
+    /** A button under the wheel. {@code key} is an {@code InputConstants.KEY_} number that does the same, or 0 for none. */
     public record Action(String id, Component label, int key) {
         public Action {
             Objects.requireNonNull(id, "id");
