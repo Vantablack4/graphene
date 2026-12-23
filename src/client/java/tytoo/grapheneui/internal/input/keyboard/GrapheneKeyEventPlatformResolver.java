@@ -51,6 +51,14 @@ interface GrapheneKeyEventPlatformResolver {
         return scanCode;
     }
 
+    /**
+     * The virtual-key code the keyboard layout in use gives a key that types a character, or 0 when the platform cannot
+     * tell (the caller then falls back on the tables of {@link GrapheneKeyboardMappings}).
+     */
+    default int resolveLayoutKeyCode(int keyCode, int scanCode) {
+        return 0;
+    }
+
     default long getScanCode(int scanCode) {
         return scanCode <= 0 ? 0L : scanCode;
     }
