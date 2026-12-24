@@ -1,6 +1,7 @@
 package tytoo.grapheneuitest;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -23,6 +24,7 @@ public final class GrapheneGameTestClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        ClientLifecycleEvents.CLIENT_STOPPING.register(ignoredClient -> UPSTREAM.stop());
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("graphene_gametest", "hud"), graphics -> {
             Consumer<HudFrame> hud = liveHud;
             if (hud != null && HudFrame.visible(Minecraft.getInstance())) hud.accept(HudFrame.of(graphics));

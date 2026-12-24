@@ -45,6 +45,11 @@ final class UpstreamAssetServer {
         }
     }
 
+    /** Its thread is no daemon, so while it runs the game can't end. */
+    void stop() {
+        server.stop(0);
+    }
+
     String baseUrl() {
         return "http://127.0.0.1:" + server.getAddress().getPort() + BASE_PATH;
     }
