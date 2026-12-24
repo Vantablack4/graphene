@@ -45,6 +45,7 @@ public final class HudPlacementClientGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         Path output = FabricLoader.getInstance().getGameDir().resolve("../../test-evidence/screenshots").normalize().toAbsolutePath();
         int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
+        double originalNotices = context.computeOnClient(client -> client.options.notificationDisplayTime().get());
         Map<String, Consumer<HudFrame>> boards = HudBoards.all();
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             Files.createDirectories(output);
@@ -73,8 +74,11 @@ public final class HudPlacementClientGameTest implements FabricClientGameTest {
             }
             world.getServer().runCommand("bossbar add vb:bir \"Kervan saldırısı\"");
             world.getServer().runCommand("bossbar set vb:bir players @a");
+            // Notices leave by the clock, and a slow machine needs longer for one board than they stay.
+            context.runOnClient(client -> client.options.notificationDisplayTime().set(10.0));
             for (Size size : SIZES) {
                 resize(context, size);
+                context.runOnClient(client -> client.gui.toastManager().clear());
                 world.getServer().runCommand("say Pazar yerinde buluşalım, herkes gelsin.");
                 world.getServer().runCommand("say Fırın bugün erken kapanıyor.");
                 world.getServer().runCommand("title @a actionbar \"Balta geri gelmeden vuruş sayılmaz.\"");
@@ -93,6 +97,7 @@ public final class HudPlacementClientGameTest implements FabricClientGameTest {
             GrapheneGameTestClient.liveHud = null;
             context.runOnClient(client -> {
                 client.options.guiScale().set(originalScale);
+                client.options.notificationDisplayTime().set(originalNotices);
                 client.resizeGui();
             });
         }
