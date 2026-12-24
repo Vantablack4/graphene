@@ -2,7 +2,11 @@ package tytoo.grapheneuitest;
 
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import org.cef.browser.CefBrowser;
+import org.cef.browser.CefFrame;
+import org.cef.network.CefRequest;
 import tytoo.grapheneui.api.bridge.GrapheneBridgeSubscription;
+import tytoo.grapheneui.api.surface.GrapheneLoadListener;
 import tytoo.grapheneui.api.widget.GrapheneWebViewWidget;
 
 import java.util.ArrayList;
@@ -23,6 +27,7 @@ final class BridgeCallerScreen extends Screen {
     private final Map<String, AtomicInteger> calls = new ConcurrentHashMap<>();
     private final Map<String, String> payloads = new ConcurrentHashMap<>();
     private final List<GrapheneBridgeSubscription> subscriptions = new ArrayList<>();
+    private final List<Load> loads = new ArrayList<>();
     private GrapheneWebViewWidget webView;
 
     BridgeCallerScreen(String url) {
@@ -38,6 +43,17 @@ final class BridgeCallerScreen extends Screen {
             for (String channel : EVENT_CHANNELS) {
                 subscriptions.add(webView.bridge().onEvent(channel, (receivedChannel, payload) -> record(receivedChannel, payload)));
             }
+            webView.addLoadListener(new GrapheneLoadListener() {
+                @Override
+                public void onLoadStart(CefBrowser browser, CefFrame frame, CefRequest.TransitionType transitionType) {
+                    loads.add(new Load("start", frame.isMain(), frame.isValid(), frame.getURL()));
+                }
+
+                @Override
+                public void onLoadEnd(CefBrowser browser, CefFrame frame, int httpStatusCode) {
+                    loads.add(new Load("end", frame.isMain(), frame.isValid(), frame.getURL()));
+                }
+            });
             subscriptions.add(webView.bridge().onRequest(REQUEST_CHANNEL, (receivedChannel, payload) -> {
                 record(receivedChannel, payload);
                 return CompletableFuture.completedFuture("{}");
@@ -71,8 +87,22 @@ final class BridgeCallerScreen extends Screen {
         return payloads.get(channel);
     }
 
+    /**
+     * The load events of the page and its frames, as the client thread saw them.
+     */
+    List<Load> loads() {
+        return List.copyOf(loads);
+    }
+
+    CompletableFuture<String> evaluate(String script) {
+        return webView.getSurface().evaluate(script);
+    }
+
     String currentUrl() {
         return webView == null ? null : webView.currentUrl();
+    }
+
+    record Load(String event, boolean main, boolean valid, String url) {
     }
 
     private void record(String channel, String payload) {

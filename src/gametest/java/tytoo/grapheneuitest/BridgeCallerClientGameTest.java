@@ -9,13 +9,15 @@ import tytoo.grapheneui.api.GrapheneCore;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * With real CEF: only the main frame of the page Java opened may call the bridge. A same-origin iframe, a data: iframe
  * and their window.open popups are refused, and the popups never load into the bridged browser. A page served from
  * the jar on a Graphene-owned origin gets the bridge, reads a proxied catalog and draws a proxied image on a canvas it
  * can export; disallowed proxy paths, types and methods get local errors, and nothing on the origin reaches the network.
- * A page on Graphene's local HTTP server has the bridge before its own first script, every time it opens.
+ * A page on Graphene's local HTTP server has the bridge before its own first script, every time it opens. A load event
+ * tells the client thread which frame loaded, and every page that leaves text selection to Graphene gets its rule.
  */
 @SuppressWarnings("UnstableApiUsage")
 public final class BridgeCallerClientGameTest implements FabricClientGameTest {
@@ -24,11 +26,14 @@ public final class BridgeCallerClientGameTest implements FabricClientGameTest {
     private static final int POPUP_SETTLE_TICKS = 60;
     private static final int REFUSED = 403;
     private static final int HTTP_PAGE_OPENS = 5;
+    private static final int LOAD_EVENT_OPENS = 5;
+    private static final String HAS_SELECTION_RULE = "return !!document.getElementById(\"graphene-default-text-selection\");";
 
     @Override
     public void runTest(ClientGameTestContext context) {
         context.waitFor(client -> GrapheneCore.isInitialized(), 2400);
         checkFramesAndPopupsAreRefused(context);
+        checkLoadEventsKnowTheirFrame(context);
         checkBundledPageKeepsItsOriginAndBridge(context);
         checkHttpServerPageStartsWithTheBridge(context);
     }
@@ -50,6 +55,30 @@ public final class BridgeCallerClientGameTest implements FabricClientGameTest {
             check(result.get("head").getAsBoolean(), "the page's first script ran before the bridge was there: " + reports);
             check(result.get("module").getAsBoolean(), "the page's module script ran before the bridge was there: " + reports);
         }
+    }
+
+    private static void checkLoadEventsKnowTheirFrame(ClientGameTestContext context) {
+        String pageUrl = GrapheneCore.handle(GrapheneGameTestClient.class).appAssets().asset(CALLERS_PAGE);
+        List<String> failures = new ArrayList<>();
+        for (int opened = 0; opened < LOAD_EVENT_OPENS; opened++) {
+            context.setScreen(() -> new BridgeCallerScreen(pageUrl));
+            waitForCall(context, "test:report", "the page never reported its frames' results");
+            context.waitTicks(POPUP_SETTLE_TICKS);
+            List<BridgeCallerScreen.Load> loads = context.computeOnClient(client -> ((BridgeCallerScreen) client.gui.screen()).loads());
+            CompletableFuture<String> rule = context.computeOnClient(client -> ((BridgeCallerScreen) client.gui.screen()).evaluate(HAS_SELECTION_RULE));
+            context.waitFor(client -> rule.isDone(), PAGE_TIMEOUT_TICKS);
+            System.out.println("LOAD_EVENTS rule=" + rule.join() + " " + loads);
+            for (String event : List.of("start", "end")) {
+                List<BridgeCallerScreen.Load> pages = loads.stream().filter(load -> load.event().equals(event) && load.main()).toList();
+                expect(failures, pages.stream().anyMatch(load -> load.valid() && pageUrl.equals(load.url())), "open " + opened + ": no load " + event + " of the page itself in " + loads);
+                expect(failures, loads.stream().anyMatch(load -> load.event().equals(event) && !load.main() && load.url().endsWith("/frame.html")), "open " + opened + ": no load " + event + " of its frame in " + loads);
+            }
+            expect(failures, "true".equals(rule.join()), "open " + opened + ": the page has no text selection rule: " + rule.join());
+            context.setScreen(() -> null);
+            context.waitTicks(5);
+        }
+
+        check(failures.isEmpty(), String.join("\n", failures));
     }
 
     private static void checkFramesAndPopupsAreRefused(ClientGameTestContext context) {

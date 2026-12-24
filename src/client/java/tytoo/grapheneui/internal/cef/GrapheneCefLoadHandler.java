@@ -80,9 +80,10 @@ final class GrapheneCefLoadHandler extends CefLoadHandlerAdapter {
             bridgeRuntime.onMainFrameCommit(browser, frameUrl(browser, frame));
         }
 
+        CefFrame loadedFrame = GrapheneLoadedFrame.of(browser, frame);
         McClient.runOnMainThread(() -> {
-            traceMainFrame(browser, frame, "load.start.main");
-            loadEventBus.onLoadStart(browser, frame, transitionType);
+            traceMainFrame(browser, loadedFrame, "load.start.main");
+            loadEventBus.onLoadStart(browser, loadedFrame, transitionType);
         });
     }
 
@@ -99,9 +100,10 @@ final class GrapheneCefLoadHandler extends CefLoadHandlerAdapter {
             bridgeRuntime.onMainFrameLoadEnd(browser);
         }
 
+        CefFrame loadedFrame = GrapheneLoadedFrame.of(browser, frame);
         McClient.runOnMainThread(() -> {
-            traceMainFrame(browser, frame, "load.end.main");
-            loadEventBus.onLoadEnd(browser, frame, httpStatusCode);
+            traceMainFrame(browser, loadedFrame, "load.end.main");
+            loadEventBus.onLoadEnd(browser, loadedFrame, httpStatusCode);
         });
     }
 
@@ -116,8 +118,9 @@ final class GrapheneCefLoadHandler extends CefLoadHandlerAdapter {
                 errorText
         );
 
+        CefFrame loadedFrame = GrapheneLoadedFrame.of(browser, frame);
         McClient.runOnMainThread(() ->
-                loadEventBus.onLoadError(browser, frame, errorCode, errorText, failedUrl)
+                loadEventBus.onLoadError(browser, loadedFrame, errorCode, errorText, failedUrl)
         );
     }
 }
