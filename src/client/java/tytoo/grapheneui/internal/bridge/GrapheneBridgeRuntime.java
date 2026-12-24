@@ -176,8 +176,11 @@ public final class GrapheneBridgeRuntime {
         return handled;
     }
 
+    /**
+     * @param browser {@code null} when CEF cancels the query of a browser that is already gone
+     */
     public void onQueryCanceled(CefBrowser browser) {
-        GrapheneBridgeEndpoint endpoint = endpoint(browser);
+        GrapheneBridgeEndpoint endpoint = endpointFor(browser);
         if (endpoint != null) {
             endpoint.onQueryCanceled();
             DEBUG_LOGGER.debug("Bridge query canceled browserId={}", browserIdentifier(browser));

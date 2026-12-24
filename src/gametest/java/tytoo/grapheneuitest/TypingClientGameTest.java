@@ -10,6 +10,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.sdl.SDLKeyboard;
 import org.lwjgl.sdl.SDLKeycode;
+import org.lwjgl.sdl.SDLMouse;
 import tytoo.grapheneui.api.GrapheneCore;
 import tytoo.grapheneui.api.bridge.GrapheneBridge;
 import tytoo.grapheneui.api.screen.GraphenePageBackground;
@@ -122,7 +123,14 @@ public final class TypingClientGameTest implements FabricClientGameTest {
             for (int waited = 0; waited < 40 && screen.newEvents().size() < 2; waited++) context.waitTick();
             if (!screen.newEvents().equals(wanted)) wrong.add(wanted + " came as " + screen.newEvents());
         }
+        // The page also names a pointer that leaves it: no key may do that, nor hide the pointer.
         check(wrong.isEmpty(), "every key reaches the page " + wrong);
+        for (int key : new int[]{InputConstants.KEY_TAB, InputConstants.KEY_RETURN, InputConstants.KEY_SPACE, InputConstants.KEY_LEFT}) {
+            press(context, key);
+            context.waitTicks(2);
+            check(context.computeOnClient(client -> SDLMouse.SDL_CursorVisible()), "the pointer stays after key " + key);
+        }
+        check(!screen.newEvents().contains("mouseleave"), "the pointer never leaves the page while keys are pressed");
     }
 
     private static List<Key> everyKey() {

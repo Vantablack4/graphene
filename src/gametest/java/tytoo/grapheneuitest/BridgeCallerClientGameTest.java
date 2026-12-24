@@ -15,6 +15,7 @@ import java.util.List;
  * and their window.open popups are refused, and the popups never load into the bridged browser. A page served from
  * the jar on a Graphene-owned origin gets the bridge, reads a proxied catalog and draws a proxied image on a canvas it
  * can export; disallowed proxy paths, types and methods get local errors, and nothing on the origin reaches the network.
+ * A page on Graphene's local HTTP server has the bridge before its own first script, every time it opens.
  */
 @SuppressWarnings("UnstableApiUsage")
 public final class BridgeCallerClientGameTest implements FabricClientGameTest {
@@ -22,12 +23,33 @@ public final class BridgeCallerClientGameTest implements FabricClientGameTest {
     private static final int PAGE_TIMEOUT_TICKS = 600;
     private static final int POPUP_SETTLE_TICKS = 60;
     private static final int REFUSED = 403;
+    private static final int HTTP_PAGE_OPENS = 5;
 
     @Override
     public void runTest(ClientGameTestContext context) {
         context.waitFor(client -> GrapheneCore.isInitialized(), 2400);
         checkFramesAndPopupsAreRefused(context);
         checkBundledPageKeepsItsOriginAndBridge(context);
+        checkHttpServerPageStartsWithTheBridge(context);
+    }
+
+    private static void checkHttpServerPageStartsWithTheBridge(ClientGameTestContext context) {
+        String pageUrl = GrapheneCore.runtime().httpServer().baseUrl() + "/assets/graphene_gametest/web/http/index.html?mode=test";
+        List<String> reports = new ArrayList<>();
+        for (int opened = 0; opened < HTTP_PAGE_OPENS; opened++) {
+            context.setScreen(() -> new BridgeCallerScreen(pageUrl));
+            waitForCall(context, "test:http", "the page on the local HTTP server never reached the bridge");
+            reports.add(screen(context).payload("test:http"));
+            context.setScreen(() -> null);
+            context.waitTicks(5);
+        }
+
+        System.out.println("BRIDGE_HTTP " + reports);
+        for (String report : reports) {
+            JsonObject result = JsonParser.parseString(report).getAsJsonObject();
+            check(result.get("head").getAsBoolean(), "the page's first script ran before the bridge was there: " + reports);
+            check(result.get("module").getAsBoolean(), "the page's module script ran before the bridge was there: " + reports);
+        }
     }
 
     private static void checkFramesAndPopupsAreRefused(ClientGameTestContext context) {

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -42,6 +43,11 @@ final class GrapheneBridgeCallerEndpointTest {
 
     private static String quote(String value) {
         return value == null ? "null" : "\"" + value + "\"";
+    }
+
+    @Test
+    void ignoresACanceledQueryOfABrowserThatIsGone() {
+        assertDoesNotThrow(() -> new GrapheneBridgeRuntime().onQueryCanceled(null));
     }
 
     @Test

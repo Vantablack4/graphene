@@ -93,12 +93,15 @@ final class GrapheneCefRequestHandler extends CefRequestHandlerAdapter {
         }
 
         GrapheneBundledPages.Resolution resolution = bundledPages.resolve(request.getURL());
-        if (GrapheneBridgeBootstrap.isBootstrapRequest(request.getURL()) && GrapheneBridgeBootstrap.isOwnedHost(request.getURL())) {
+        boolean httpServerPage = GrapheneBridgeBootstrap.isHttpServerUrl(request.getURL());
+        if (GrapheneBridgeBootstrap.isBootstrapRequest(request.getURL())
+                && (httpServerPage || GrapheneBridgeBootstrap.isOwnedHost(request.getURL()))) {
             return new BootstrapRequestHandler();
         }
 
         if (!resolution.owned()) {
-            return null;
+            String token = httpServerPage ? GrapheneBridgeBootstrap.tokenFor(browser, frame, request) : null;
+            return token == null ? null : new HttpServerPageRequestHandler(token);
         }
 
         String bootstrapScriptTag = resolution.upstreamUrl() == null && !resolution.refused()
@@ -139,6 +142,25 @@ final class GrapheneCefRequestHandler extends CefRequestHandlerAdapter {
         @Override
         public CefResourceHandler getResourceHandler(CefBrowser browser, CefFrame frame, CefRequest request) {
             return bundledResponse(resolution, bootstrapScriptTag);
+        }
+    }
+
+    /**
+     * Lets the request go to Graphene's local HTTP server, with the token for the page's bootstrap script.
+     */
+    private static final class HttpServerPageRequestHandler extends CefResourceRequestHandlerAdapter {
+        private final String bootstrapToken;
+
+        private HttpServerPageRequestHandler(String bootstrapToken) {
+            this.bootstrapToken = bootstrapToken;
+        }
+
+        @Override
+        public boolean onBeforeResourceLoad(CefBrowser browser, CefFrame frame, CefRequest request) {
+            if (request != null) {
+                request.setHeaderByName(GrapheneBridgeBootstrap.TOKEN_HEADER, bootstrapToken, true);
+            }
+            return false;
         }
     }
 

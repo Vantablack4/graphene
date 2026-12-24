@@ -7,6 +7,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.jspecify.annotations.NonNull;
 import tytoo.grapheneui.api.config.GrapheneHttpConfig;
 import tytoo.grapheneui.api.runtime.GrapheneHttpServer;
+import tytoo.grapheneui.internal.cef.GrapheneBridgeBootstrap;
 import tytoo.grapheneui.internal.resource.GrapheneJarResourceCache;
 import tytoo.grapheneui.internal.resource.GrapheneMimeTypes;
 
@@ -33,6 +34,8 @@ public final class GrapheneHttpServerRuntime implements GrapheneHttpServer, Auto
     private static final String HEADER_ACCEPT_RANGES = "Accept-Ranges";
     private static final String HEADER_CONTENT_RANGE = "Content-Range";
     private static final String HEADER_RANGE = "Range";
+    private static final String HEADER_CACHE_CONTROL = "Cache-Control";
+    private static final String CONTENT_TYPE_TEXT_HTML = "text/html";
     private static final String HEADER_HOST = "Host";
     private static final String CONTENT_TYPE_TEXT_PLAIN = "text/plain";
     private static final byte[] EMPTY_BYTES = new byte[0];
@@ -441,6 +444,9 @@ public final class GrapheneHttpServerRuntime implements GrapheneHttpServer, Auto
                 }
 
                 ResourceResponse response = loadResourceResponse(requestPath, true);
+                if (isGetRequest) {
+                    response = withBridgeBootstrap(exchange, response);
+                }
                 RangeResponse rangeResponse = applyRange(
                         response,
                         exchange.getRequestHeaders().getFirst(HEADER_RANGE),
@@ -456,6 +462,29 @@ public final class GrapheneHttpServerRuntime implements GrapheneHttpServer, Auto
                         rangeResponse.acceptsRanges()
                 );
             }
+        }
+
+        /**
+         * Puts the bridge's bootstrap script before the page's own scripts when the request came with a token for it.
+         * The token works once, so such a page must not be kept.
+         */
+        private static ResourceResponse withBridgeBootstrap(HttpExchange exchange, ResourceResponse response) {
+            String token = exchange.getRequestHeaders().getFirst(GrapheneBridgeBootstrap.TOKEN_HEADER);
+            if (token == null
+                    || response.statusCode() != 200
+                    || response.contentType() == null
+                    || !response.contentType().startsWith(CONTENT_TYPE_TEXT_HTML)
+                    || exchange.getRequestHeaders().containsKey(HEADER_RANGE)) {
+                return response;
+            }
+
+            byte[] page = GrapheneBridgeBootstrap.spliceToken(response.payload(), token);
+            if (page == response.payload()) {
+                return response;
+            }
+
+            exchange.getResponseHeaders().set(HEADER_CACHE_CONTROL, "no-store");
+            return new ResourceResponse(response.statusCode(), response.contentType(), page);
         }
 
         private static RangeResponse applyRange(ResourceResponse response, String rangeHeader, boolean rangeEligible) {

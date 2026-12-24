@@ -1,5 +1,7 @@
 package tytoo.grapheneui.api.widget;
 
+import net.minecraft.client.InputType;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -220,6 +222,15 @@ public class GrapheneWebViewWidget extends AbstractWidget implements Closeable {
         // No narration for web view widget
     }
 
+    /**
+     * A page stays under the pointer while keys are pressed. Vanilla widgets let go of it after Enter, Space, Tab or an
+     * arrow until the mouse has moved a little, which would end the page's hover and tooltips.
+     */
+    @Override
+    public boolean isMouseOver(double mouseX, double mouseY) {
+        return isActive() && areCoordinatesInRectangle(mouseX, mouseY);
+    }
+
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
         super.mouseMoved(mouseX, mouseY);
@@ -284,12 +295,25 @@ public class GrapheneWebViewWidget extends AbstractWidget implements Closeable {
 
     @Override
     public boolean keyPressed(@NonNull KeyEvent keyEvent) {
+        keepPointer();
         return inputAdapter.keyPressed(keyEvent);
     }
 
     @Override
     public boolean keyReleased(@NonNull KeyEvent keyEvent) {
+        keepPointer();
         return inputAdapter.keyReleased(keyEvent);
+    }
+
+    /**
+     * The game hides the pointer when Tab, Enter, Space or an arrow moves through its own widgets. In a page those keys
+     * belong to the page, and the pointer stays.
+     */
+    private static void keepPointer() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!minecraft.getLastInputType().isMouse()) {
+            minecraft.setLastInputType(InputType.MOUSE);
+        }
     }
 
     @Override

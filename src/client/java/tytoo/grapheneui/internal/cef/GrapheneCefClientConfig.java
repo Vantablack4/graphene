@@ -10,6 +10,7 @@ import tytoo.grapheneui.internal.logging.GrapheneDebugLogger;
 import tytoo.grapheneui.internal.url.GrapheneBundledPages;
 
 import java.util.Objects;
+import java.util.function.Supplier;
 
 public final class GrapheneCefClientConfig {
     private static final GrapheneDebugLogger DEBUG_LOGGER = GrapheneDebugLogger.of(GrapheneCefClientConfig.class);
@@ -21,7 +22,8 @@ public final class GrapheneCefClientConfig {
             CefClient cefClient,
             GrapheneLoadEventBus loadEventBus,
             GrapheneBridgeRuntime bridgeRuntime,
-            GrapheneBundledPages bundledPages
+            GrapheneBundledPages bundledPages,
+            Supplier<String> httpServerBaseUrl
     ) {
         CefClient validatedClient = Objects.requireNonNull(cefClient, "cefClient");
         GrapheneLoadEventBus validatedLoadEventBus = Objects.requireNonNull(loadEventBus, "loadEventBus");
@@ -33,6 +35,7 @@ public final class GrapheneCefClientConfig {
         GrapheneCefLifeSpanHandler lifeSpanHandler = new GrapheneCefLifeSpanHandler();
         GrapheneCefRequestHandler requestHandler = new GrapheneCefRequestHandler(Objects.requireNonNull(bundledPages, "bundledPages"), validatedBridgeRuntime);
         GrapheneBridgeBootstrap.bind(validatedBridgeRuntime);
+        GrapheneBridgeBootstrap.bindHttpServer(Objects.requireNonNull(httpServerBaseUrl, "httpServerBaseUrl"));
 
         validatedClient.addLoadHandler(new GrapheneCefLoadHandler(validatedLoadEventBus, validatedBridgeRuntime));
         validatedClient.addDisplayHandler(new GrapheneCefDisplayHandler());

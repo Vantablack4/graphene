@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tytoo.grapheneui.api.config.GrapheneHttpConfig;
+import tytoo.grapheneui.internal.cef.GrapheneBridgeBootstrap;
 
 import java.io.IOException;
 import java.net.URI;
@@ -88,6 +89,41 @@ final class GrapheneHttpServerRuntimeTest {
 
             assertEquals(200, response.statusCode());
             assertEquals(scriptBody, response.body());
+        }
+    }
+
+    @Test
+    void putsTheBridgeBeforeThePagesOwnScriptsOnlyForItsBrowser() throws IOException {
+        String token = "0123456789abcdef0123456789abcdef";
+        String page = "<!doctype html><html><head><title>Sayfa ğüş</title><script>first()</script></head></html>";
+        Files.writeString(tempDir.resolve("index.html"), page, StandardCharsets.UTF_8);
+        Files.writeString(tempDir.resolve("page.js"), "'<head>'", StandardCharsets.UTF_8);
+        GrapheneHttpConfig config = GrapheneHttpConfig.builder()
+                .randomPortInRange(30_000, 60_000)
+                .fileRoot(tempDir)
+                .spaFallback("/index.html")
+                .build();
+
+        try (GrapheneHttpServerRuntime server = GrapheneHttpServerRuntime.start(Map.of("my-mod-id", config))) {
+            String root = server.baseUrl() + "/mods/my-mod-id/";
+            Map<String, String> asked = Map.of(GrapheneBridgeBootstrap.TOKEN_HEADER, token);
+            String expected = page.replace("<head>", "<head><script src=\"/__graphene/bootstrap.js?r=" + token + "\"></script>");
+            for (String path : new String[]{"index.html", "index.html?mode=test", "some/route"}) {
+                TestHttpResponse response = sendRequest("GET", root + path, asked);
+                assertEquals(200, response.statusCode(), path);
+                assertEquals(expected, response.body(), path);
+                assertEquals("no-store", response.header("Cache-Control"), path);
+            }
+
+            TestHttpResponse plain = sendGet(root + "index.html");
+            assertEquals(page, plain.body());
+            assertEquals("", plain.header("Cache-Control"));
+            assertEquals("'<head>'", sendRequest("GET", root + "page.js", asked).body());
+            assertEquals(206, sendRequest("GET", root + "index.html",
+                    Map.of(GrapheneBridgeBootstrap.TOKEN_HEADER, token, "Range", "bytes=0-8")).statusCode());
+            for (String wrong : new String[]{"\"></script><script>x()</script>", token + "0", token.toUpperCase(java.util.Locale.ROOT)}) {
+                assertEquals(page, sendRequest("GET", root + "index.html", Map.of(GrapheneBridgeBootstrap.TOKEN_HEADER, wrong)).body(), wrong);
+            }
         }
     }
 

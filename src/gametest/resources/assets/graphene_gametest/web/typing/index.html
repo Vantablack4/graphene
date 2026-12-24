@@ -43,6 +43,10 @@
         report();
       });
     }
+    pad.addEventListener("mouseleave", () => {
+      events.push("mouseleave");
+      report();
+    });
     for (const type of ["copy", "cut", "paste"]) {
       text.addEventListener(type, () => {
         events.push(type + " " + text.value.slice(text.selectionStart, text.selectionEnd));

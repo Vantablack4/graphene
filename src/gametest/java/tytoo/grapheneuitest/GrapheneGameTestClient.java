@@ -8,6 +8,7 @@ import net.minecraft.resources.Identifier;
 import tytoo.grapheneui.api.GrapheneCore;
 import tytoo.grapheneui.api.config.GrapheneConfig;
 import tytoo.grapheneui.api.config.GrapheneContainerConfig;
+import tytoo.grapheneui.api.config.GrapheneHttpConfig;
 import tytoo.grapheneui.api.hud.HudFrame;
 
 import java.util.Set;
@@ -33,6 +34,7 @@ public final class GrapheneGameTestClient implements ClientModInitializer {
                 GrapheneGameTestClient.class,
                 GrapheneConfig.builder()
                         .container(GrapheneContainerConfig.builder()
+                                .http(GrapheneHttpConfig.builder().bindHost("127.0.0.1").randomPortInRange(22_000, 23_000).build())
                                 .bundledPages(BUNDLED_PAGE_PREFIX, "assets/graphene_gametest/web/bundled/")
                                 .proxiedAssets(PROXY_PREFIX, UPSTREAM.baseUrl(), Set.of("json", "png", "ttf"))
                                 .build())
