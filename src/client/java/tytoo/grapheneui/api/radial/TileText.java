@@ -107,7 +107,6 @@ record TileText(int iconX, int iconY, int iconWide, int iconTall, List<Line> lin
             int x = Math.clamp(middle - textWide / 2, room[0], Math.max(room[0], room[1] - textWide));
             lines.add(new Line(text, x, y, textWide));
         }
-        if (!rest.isEmpty() && !cut) return null;
         return new TileText(Math.clamp(middle - iconWide / 2, icon[0], icon[1] - iconWide), iconY, iconWide, iconTall, lines,
                 cut);
     }

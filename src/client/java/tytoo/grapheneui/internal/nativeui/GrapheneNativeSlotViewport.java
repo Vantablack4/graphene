@@ -2,10 +2,6 @@ package tytoo.grapheneui.internal.nativeui;
 
 record GrapheneNativeSlotViewport(double width, double height, double offsetLeft, double offsetTop) {
     static GrapheneNativeSlotViewport fromPayload(GrapheneNativeSlotViewportPayload payload, int fallbackWidth, int fallbackHeight) {
-        if (payload == null) {
-            return fromResolution(fallbackWidth, fallbackHeight);
-        }
-
         double width = positive(payload.width, fallbackWidth);
         double height = positive(payload.height, fallbackHeight);
         return new GrapheneNativeSlotViewport(width, height, finite(payload.offsetLeft), finite(payload.offsetTop));

@@ -271,7 +271,6 @@ final class GrapheneCefNativeBundleInstaller {
         try {
             // Nothing is extracted, unquarantined or loaded before the bytes match the pin.
             verifyDigest(partialFile, pin);
-            verifyArchive(partialFile);
         } catch (IOException exception) {
             Files.deleteIfExists(partialFile);
             throw new IOException("Downloaded CEF natives are corrupt; the next start downloads them again", exception);
@@ -332,21 +331,6 @@ final class GrapheneCefNativeBundleInstaller {
         } catch (IllegalArgumentException ignored) {
             // A URL that does not parse is not an https URL.
             return false;
-        }
-    }
-
-    private static void verifyArchive(Path archiveFile) throws IOException {
-        boolean tarballFound = false;
-        try (ZipInputStream archive = new ZipInputStream(Files.newInputStream(archiveFile))) {
-            ZipEntry entry;
-            while ((entry = archive.getNextEntry()) != null) {
-                tarballFound |= entry.getName().endsWith(".tar.gz");
-                archive.transferTo(OutputStream.nullOutputStream());
-            }
-        }
-
-        if (!tarballFound) {
-            throw new IOException("Downloaded CEF natives did not contain a .tar.gz archive");
         }
     }
 

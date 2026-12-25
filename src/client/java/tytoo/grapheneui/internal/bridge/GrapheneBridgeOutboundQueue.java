@@ -10,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Messages from Java to the page. Until the page's document is locked they wait here in the order they were sent
@@ -31,21 +30,11 @@ final class GrapheneBridgeOutboundQueue {
     private State state = State.NOT_READY;
     private String readyNonce;
 
-    GrapheneBridgeOutboundQueue(
-            Consumer<String> dispatcher,
-            int maxQueuedMessages,
-            GrapheneBridgeQueueOverflowPolicy overflowPolicy,
-            GrapheneBridgeDiagnostics diagnostics
-    ) {
-        this(adapt(dispatcher), maxQueuedMessages, overflowPolicy, diagnostics, true);
-    }
-
     private GrapheneBridgeOutboundQueue(
             Dispatcher dispatcher,
             int maxQueuedMessages,
             GrapheneBridgeQueueOverflowPolicy overflowPolicy,
-            GrapheneBridgeDiagnostics diagnostics,
-            boolean ignored
+            GrapheneBridgeDiagnostics diagnostics
     ) {
         this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
         if (maxQueuedMessages < 1) {
@@ -65,12 +54,7 @@ final class GrapheneBridgeOutboundQueue {
             GrapheneBridgeQueueOverflowPolicy overflowPolicy,
             GrapheneBridgeDiagnostics diagnostics
     ) {
-        return new GrapheneBridgeOutboundQueue(dispatcher, maxQueuedMessages, overflowPolicy, diagnostics, true);
-    }
-
-    private static Dispatcher adapt(Consumer<String> dispatcher) {
-        Objects.requireNonNull(dispatcher, "dispatcher");
-        return (json, nonce) -> dispatcher.accept(json);
+        return new GrapheneBridgeOutboundQueue(dispatcher, maxQueuedMessages, overflowPolicy, diagnostics);
     }
 
     boolean isReady() {
@@ -85,10 +69,6 @@ final class GrapheneBridgeOutboundQueue {
             readyNonce = null;
             DEBUG_LOGGER.debug("Bridge outbound queue marked NOT_READY queued={}", queued.size());
         }
-    }
-
-    void markReadyAndFlush() {
-        markReadyAndFlush(null);
     }
 
     /**
@@ -129,17 +109,9 @@ final class GrapheneBridgeOutboundQueue {
         }
     }
 
-    void queueOrDispatch(String outboundPacketJson) {
-        queueOrDispatch(outboundPacketJson, null);
-    }
-
     void queueOrDispatch(String outboundPacketJson, String stamp) {
         Objects.requireNonNull(outboundPacketJson, "outboundPacketJson");
         enqueue(new Object(), outboundPacketJson, stamp);
-    }
-
-    void queueLatestOrDispatch(String coalescingKey, String outboundPacketJson) {
-        queueLatestOrDispatch(coalescingKey, outboundPacketJson, null);
     }
 
     void queueLatestOrDispatch(String coalescingKey, String outboundPacketJson, String stamp) {

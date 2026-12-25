@@ -52,10 +52,6 @@ public final class GrapheneBundledPages {
         return EMPTY;
     }
 
-    public static GrapheneBundledPages of(Map<String, String> resourceDirectoriesByUrlPrefix) {
-        return of(resourceDirectoriesByUrlPrefix, Map.of());
-    }
-
     /**
      * Builds the owned origins from jar mounts ({@code urlPrefix -> resourceDirectory}) and proxy mounts
      * ({@code urlPrefix -> proxy}). The longest prefix wins.
@@ -227,10 +223,6 @@ public final class GrapheneBundledPages {
     public boolean ownsOriginOf(String url) {
         String origin = GrapheneOrigins.of(url);
         return origin != null && ownedOrigins.contains(origin);
-    }
-
-    public boolean isEmpty() {
-        return mounts.isEmpty();
     }
 
     private static Resolution jarResolution(Mount mount, String remainder) {

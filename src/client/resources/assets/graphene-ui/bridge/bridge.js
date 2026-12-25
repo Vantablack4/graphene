@@ -58,7 +58,6 @@ function createSharedState() {
 
     return {
         version: SHARED_STATE_VERSION,
-        announced: new Set(),
         readyInFlight: new Set(),
         lockedNonce: null,
         held: [],
@@ -202,7 +201,6 @@ function announce(nonce) {
         return;
     }
 
-    shared.announced.add(nonce);
     shared.readyInFlight.add(nonce);
     rawQuery(baseMessage(KIND_READY, nonce), function (responseText) {
         shared.readyInFlight.delete(nonce);

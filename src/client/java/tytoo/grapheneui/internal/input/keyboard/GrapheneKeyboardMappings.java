@@ -628,7 +628,7 @@ final class GrapheneKeyboardMappings {
         return (char) mappedCharacter.intValue();
     }
 
-    private static Map<Integer, Integer> createByFirstColumn(int[][] mappingRows, int valueColumnIndex) {
+    static Map<Integer, Integer> createByFirstColumn(int[][] mappingRows, int valueColumnIndex) {
         Map<Integer, Integer> mappings = new HashMap<>();
         for (int[] mappingRow : mappingRows) {
             mappings.put(mappingRow[0], mappingRow[valueColumnIndex]);

@@ -123,7 +123,7 @@ final class GrapheneWorldSurfaceImpl implements GrapheneWorldSurface {
             }
 
             this.dimension = dimension;
-            bumpCandidateState();
+            GrapheneWorldSurfaceManager.invalidateCandidateCaches();
         }
     }
 
@@ -253,7 +253,7 @@ final class GrapheneWorldSurfaceImpl implements GrapheneWorldSurface {
             }
 
             this.side = nextSide;
-            bumpCandidateState();
+            GrapheneWorldSurfaceManager.invalidateCandidateCaches();
         }
     }
 
@@ -273,7 +273,7 @@ final class GrapheneWorldSurfaceImpl implements GrapheneWorldSurface {
             }
 
             this.maxDistance = nextMaxDistance;
-            bumpCandidateState();
+            GrapheneWorldSurfaceManager.invalidateCandidateCaches();
         }
     }
 
@@ -293,7 +293,7 @@ final class GrapheneWorldSurfaceImpl implements GrapheneWorldSurface {
             }
 
             this.interactionReach = nextInteractionReach;
-            bumpCandidateState();
+            GrapheneWorldSurfaceManager.invalidateCandidateCaches();
         }
     }
 
@@ -312,7 +312,7 @@ final class GrapheneWorldSurfaceImpl implements GrapheneWorldSurface {
             }
 
             this.renderWhenScreenOpen = renderWhenScreenOpen;
-            bumpCandidateState();
+            GrapheneWorldSurfaceManager.invalidateCandidateCaches();
         }
     }
 
@@ -425,19 +425,6 @@ final class GrapheneWorldSurfaceImpl implements GrapheneWorldSurface {
         }
     }
 
-    Optional<GrapheneWorldSurfacePick> pick(
-            ResourceKey<Level> dimension,
-            Vec3 rayOrigin,
-            Vec3 rayDirection,
-            double rayLength
-    ) {
-        if (closed.get()) {
-            return Optional.empty();
-        }
-
-        return pick(snapshotRenderState(), dimension, rayOrigin, rayDirection, rayLength);
-    }
-
     Optional<GrapheneWorldSurfacePick> pickForInteraction(
             ResourceKey<Level> dimension,
             Vec3 rayOrigin,
@@ -454,11 +441,7 @@ final class GrapheneWorldSurfaceImpl implements GrapheneWorldSurface {
     private void bumpGeometryState() {
         stateVersion++;
         fixedGeometryCache = null;
-        GrapheneWorldSurfaceManager.surfaceStateChanged(this);
-    }
-
-    private void bumpCandidateState() {
-        GrapheneWorldSurfaceManager.surfaceStateChanged(this);
+        GrapheneWorldSurfaceManager.invalidateCandidateCaches();
     }
 
     private RenderState snapshotRenderState() {

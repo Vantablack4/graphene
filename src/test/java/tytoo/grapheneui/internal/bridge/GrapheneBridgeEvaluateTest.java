@@ -28,7 +28,7 @@ final class GrapheneBridgeEvaluateTest {
         List<String> scripts = new ArrayList<>();
         GrapheneBridgeRequestLifecycle lifecycle = lifecycle();
 
-        lifecycle.evaluate("return document.title;", TIMEOUT, scripts::add);
+        lifecycle.evaluate("return document.title;", TIMEOUT, null, scripts::add);
 
         assertEquals(1, scripts.size());
         String script = scripts.getFirst();
@@ -41,7 +41,7 @@ final class GrapheneBridgeEvaluateTest {
     void evaluationCompletesWithTheReturnedValue() throws Exception {
         List<String> scripts = new ArrayList<>();
         GrapheneBridgeRequestLifecycle lifecycle = lifecycle();
-        CompletableFuture<String> result = lifecycle.evaluate("return {title: document.title};", TIMEOUT, scripts::add);
+        CompletableFuture<String> result = lifecycle.evaluate("return {title: document.title};", TIMEOUT, null, scripts::add);
 
         lifecycle.handleResponse(response(requestId(scripts.getFirst()), true, "{\"title\":\"Karakter\"}", null));
 
@@ -52,7 +52,7 @@ final class GrapheneBridgeEvaluateTest {
     void evaluationFailsWithTheScriptError() {
         List<String> scripts = new ArrayList<>();
         GrapheneBridgeRequestLifecycle lifecycle = lifecycle();
-        CompletableFuture<String> result = lifecycle.evaluate("throw new Error('nope');", TIMEOUT, scripts::add);
+        CompletableFuture<String> result = lifecycle.evaluate("throw new Error('nope');", TIMEOUT, null, scripts::add);
 
         lifecycle.handleResponse(response(requestId(scripts.getFirst()), false, null, "nope"));
 
@@ -65,7 +65,7 @@ final class GrapheneBridgeEvaluateTest {
     void evaluationFailsWhenTheScriptCannotRun() {
         GrapheneBridgeRequestLifecycle lifecycle = lifecycle();
 
-        CompletableFuture<String> result = lifecycle.evaluate("return 1;", TIMEOUT, ignoredScript -> {
+        CompletableFuture<String> result = lifecycle.evaluate("return 1;", TIMEOUT, null, ignoredScript -> {
             throw new IllegalStateException("browser gone");
         });
 
@@ -76,11 +76,11 @@ final class GrapheneBridgeEvaluateTest {
     @Test
     void pendingEvaluationFailsWhenThePageChanges() {
         GrapheneBridgeRequestLifecycle lifecycle = lifecycle();
-        CompletableFuture<String> result = lifecycle.evaluate("return 1;", TIMEOUT, ignoredScript -> {
+        CompletableFuture<String> result = lifecycle.evaluate("return 1;", TIMEOUT, null, ignoredScript -> {
         });
 
         assertFalse(result.isDone());
-        lifecycle.failAllForPageChange();
+        lifecycle.failDetached(lifecycle.detachAllPending(), new IllegalStateException("page changed"));
 
         assertTrue(result.isCompletedExceptionally());
     }
@@ -98,8 +98,8 @@ final class GrapheneBridgeEvaluateTest {
 
     private static GrapheneBridgeRequestLifecycle lifecycle() {
         GrapheneBridgeOptions options = GrapheneBridgeOptions.defaults();
-        GrapheneBridgeOutboundQueue queue = new GrapheneBridgeOutboundQueue(
-                ignoredMessage -> {
+        GrapheneBridgeOutboundQueue queue = GrapheneBridgeOutboundQueue.stamped(
+                (ignoredMessage, ignoredNonce) -> {
                 },
                 16,
                 GrapheneBridgeQueueOverflowPolicy.DROP_OLDEST,

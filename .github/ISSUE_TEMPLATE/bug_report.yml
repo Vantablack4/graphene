@@ -10,7 +10,6 @@ body:
         Thanks for reporting a bug.
 
         Do not use this form for security vulnerabilities.
-        Follow `SECURITY.md` instead.
 
   - type: checkboxes
     id: checks

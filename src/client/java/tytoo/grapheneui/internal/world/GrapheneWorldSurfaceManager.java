@@ -92,7 +92,7 @@ public final class GrapheneWorldSurfaceManager {
         GrapheneWorldSurfacePick nearestPick = null;
         double nearestDistance = Double.POSITIVE_INFINITY;
         for (GrapheneWorldSurfaceImpl surface : surfaceSnapshot) {
-            Optional<GrapheneWorldSurfacePick> pick = surface.pick(dimension, rayOrigin, rayDirection, rayLength);
+            Optional<GrapheneWorldSurfacePick> pick = surface.pickFromRay(dimension, rayOrigin, rayDirection, rayLength);
             if (pick.isPresent() && pick.get().distance() < nearestDistance) {
                 nearestPick = pick.get();
                 nearestDistance = nearestPick.distance();
@@ -136,11 +136,6 @@ public final class GrapheneWorldSurfaceManager {
             refreshSurfaceSnapshotLocked();
         }
         clearSurfaceInputState(surface);
-    }
-
-    static void surfaceStateChanged(GrapheneWorldSurfaceImpl surface) {
-        Objects.requireNonNull(surface, "surface");
-        invalidateCandidateCaches();
     }
 
     private static void ensureRenderEventRegistered() {
@@ -285,23 +280,19 @@ public final class GrapheneWorldSurfaceManager {
 
     private static void tickPrimaryUse(Minecraft client, Optional<GrapheneWorldSurfacePick> pick) {
         if (!client.options.keyUse.isDown()) {
-            pick.filter(GrapheneWorldSurfaceManager::isActivePrimarySurface).ifPresent(currentPick -> activePrimaryPick = currentPick);
+            pick.ifPresent(currentPick -> activePrimaryPick = currentPick);
             releasePrimaryUse();
             updateHoveredPick(pick);
             return;
         }
 
-        pick.filter(GrapheneWorldSurfaceManager::isActivePrimarySurface).ifPresent(currentPick -> {
+        pick.ifPresent(currentPick -> {
             GrapheneWorldSurfacePick previousPick = activePrimaryPick;
             activePrimaryPick = currentPick;
             if (!sameBrowserPoint(previousPick, currentPick)) {
                 dispatchPrimaryDrag(currentPick);
             }
         });
-    }
-
-    private static boolean isActivePrimarySurface(GrapheneWorldSurfacePick pick) {
-        return activePrimaryPick != null && pick.surface() == activePrimaryPick.surface();
     }
 
     private static void beginPrimaryUse(GrapheneWorldSurfacePick pick) {
@@ -385,7 +376,7 @@ public final class GrapheneWorldSurfaceManager {
         }
     }
 
-    private static void invalidateCandidateCaches() {
+    static void invalidateCandidateCaches() {
         SURFACE_STATE_VERSION.incrementAndGet();
         renderCandidateCache = CandidateCache.empty();
         interactionCandidateCache = CandidateCache.empty();

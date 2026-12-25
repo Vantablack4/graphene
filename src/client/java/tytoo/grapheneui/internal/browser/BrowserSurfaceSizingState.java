@@ -16,33 +16,6 @@ public final class BrowserSurfaceSizingState {
     private double guiPixelScale;
     private boolean customViewBox;
 
-    public BrowserSurfaceSizingState(
-            int surfaceWidth,
-            int surfaceHeight,
-            boolean autoResolution,
-            int resolutionWidth,
-            int resolutionHeight,
-            Rectangle initialViewBox,
-            double initialScaleX,
-            double initialScaleY
-    ) {
-        this(surfaceWidth, surfaceHeight, autoResolution, resolutionWidth, resolutionHeight, initialViewBox, initialScaleX, initialScaleY, false);
-    }
-
-    public BrowserSurfaceSizingState(
-            int surfaceWidth,
-            int surfaceHeight,
-            boolean autoResolution,
-            int resolutionWidth,
-            int resolutionHeight,
-            Rectangle initialViewBox,
-            double initialScaleX,
-            double initialScaleY,
-            boolean integerPixelScale
-    ) {
-        this(surfaceWidth, surfaceHeight, autoResolution, resolutionWidth, resolutionHeight, initialViewBox, initialScaleX, initialScaleY, integerPixelScale, 0.0);
-    }
-
     /**
      * @param deviceScaleCssPixelsPerSurfacePixel when above 0, the browser lays out at the surface size times this
      *                                            ratio (in DIPs) and Chromium's device scale factor carries the

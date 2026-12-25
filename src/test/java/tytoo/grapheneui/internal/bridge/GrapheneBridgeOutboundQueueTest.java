@@ -12,37 +12,37 @@ final class GrapheneBridgeOutboundQueueTest {
     @Test
     void queuesBeforeReadyAndFlushesInOrder() {
         List<String> dispatchedMessages = new ArrayList<>();
-        GrapheneBridgeOutboundQueue queue = new GrapheneBridgeOutboundQueue(
-                dispatchedMessages::add,
+        GrapheneBridgeOutboundQueue queue = GrapheneBridgeOutboundQueue.stamped(
+                (json, nonce) -> dispatchedMessages.add(json),
                 16,
                 GrapheneBridgeQueueOverflowPolicy.DROP_OLDEST,
                 GrapheneBridgeDiagnostics.noOp()
         );
 
-        queue.queueOrDispatch("first");
-        queue.queueOrDispatch("second");
+        queue.queueOrDispatch("first", null);
+        queue.queueOrDispatch("second", null);
         assertTrue(dispatchedMessages.isEmpty());
 
-        queue.markReadyAndFlush();
+        queue.markReadyAndFlush(null);
         assertEquals(List.of("first", "second"), dispatchedMessages);
 
-        queue.queueOrDispatch("third");
+        queue.queueOrDispatch("third", null);
         assertEquals(List.of("first", "second", "third"), dispatchedMessages);
     }
 
     @Test
     void clearDropsQueuedMessages() {
         List<String> dispatchedMessages = new ArrayList<>();
-        GrapheneBridgeOutboundQueue queue = new GrapheneBridgeOutboundQueue(
-                dispatchedMessages::add,
+        GrapheneBridgeOutboundQueue queue = GrapheneBridgeOutboundQueue.stamped(
+                (json, nonce) -> dispatchedMessages.add(json),
                 16,
                 GrapheneBridgeQueueOverflowPolicy.DROP_OLDEST,
                 GrapheneBridgeDiagnostics.noOp()
         );
 
-        queue.queueOrDispatch("queued");
+        queue.queueOrDispatch("queued", null);
         queue.clear();
-        queue.markReadyAndFlush();
+        queue.markReadyAndFlush(null);
 
         assertTrue(dispatchedMessages.isEmpty());
     }
@@ -50,19 +50,19 @@ final class GrapheneBridgeOutboundQueueTest {
     @Test
     void latestQueuedMessagesReplaceOlderPayloadsBeforeReady() {
         List<String> dispatchedMessages = new ArrayList<>();
-        GrapheneBridgeOutboundQueue queue = new GrapheneBridgeOutboundQueue(
-                dispatchedMessages::add,
+        GrapheneBridgeOutboundQueue queue = GrapheneBridgeOutboundQueue.stamped(
+                (json, nonce) -> dispatchedMessages.add(json),
                 16,
                 GrapheneBridgeQueueOverflowPolicy.DROP_OLDEST,
                 GrapheneBridgeDiagnostics.noOp()
         );
 
-        queue.queueOrDispatch("first");
-        queue.queueLatestOrDispatch("surface-a", "old");
-        queue.queueLatestOrDispatch("surface-a", "new");
-        queue.queueLatestOrDispatch("surface-b", "other");
+        queue.queueOrDispatch("first", null);
+        queue.queueLatestOrDispatch("surface-a", "old", null);
+        queue.queueLatestOrDispatch("surface-a", "new", null);
+        queue.queueLatestOrDispatch("surface-b", "other", null);
 
-        queue.markReadyAndFlush();
+        queue.markReadyAndFlush(null);
 
         assertEquals(List.of("first", "new", "other"), dispatchedMessages);
     }

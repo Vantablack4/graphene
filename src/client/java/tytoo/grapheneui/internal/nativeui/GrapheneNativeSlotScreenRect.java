@@ -26,10 +26,6 @@ record GrapheneNativeSlotScreenRect(int x, int y, int width, int height) {
     }
 
     GrapheneNativeSlotScreenRect intersect(GrapheneNativeSlotScreenRect other) {
-        if (other == null) {
-            return null;
-        }
-
         int left = Math.max(x, other.x);
         int top = Math.max(y, other.y);
         int right = Math.min(right(), other.right());
