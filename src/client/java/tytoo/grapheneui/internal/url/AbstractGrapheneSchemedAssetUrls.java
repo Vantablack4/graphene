@@ -38,7 +38,7 @@ public abstract class AbstractGrapheneSchemedAssetUrls extends AbstractGrapheneA
                 return "";
             }
 
-            return URLDecoder.decode(normalizedPath, StandardCharsets.UTF_8);
+            return decodePath(normalizedPath);
         }
 
         String normalizedHost = normalizeNamespace(host);
@@ -49,6 +49,11 @@ public abstract class AbstractGrapheneSchemedAssetUrls extends AbstractGrapheneA
             resourcePath = assetsPrefix + normalizedHost + PATH_DELIMITER + normalizedPath;
         }
 
-        return URLDecoder.decode(resourcePath, StandardCharsets.UTF_8);
+        return decodePath(resourcePath);
+    }
+
+    /** URLDecoder reads form data, where a plus sign is a space; in a path it is a plus sign. */
+    private static String decodePath(String rawPath) {
+        return URLDecoder.decode(rawPath.replace("+", "%2B"), StandardCharsets.UTF_8);
     }
 }

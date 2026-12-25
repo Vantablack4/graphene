@@ -56,6 +56,12 @@ final class GrapheneAppUrlsTest {
     }
 
     @Test
+    void normalizeResourcePathKeepsAPlusSign() {
+        assertEquals("assets/my-mod-id/web/a+b c.png", GrapheneAppUrls.normalizeResourcePath("app://assets/my-mod-id/web/a+b%20c.png"));
+        assertEquals("assets/my-mod-id/web/a+b c.png", GrapheneAppUrls.normalizeResourcePath("app:///assets/my-mod-id/web/a+b%20c.png"));
+    }
+
+    @Test
     void normalizeResourcePathReturnsEmptyForNonAppScheme() {
         String normalized = GrapheneAppUrls.normalizeResourcePath("https://example.com/index.html");
 

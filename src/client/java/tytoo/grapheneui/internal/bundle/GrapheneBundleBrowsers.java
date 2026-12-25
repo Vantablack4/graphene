@@ -20,9 +20,10 @@ import tytoo.grapheneui.internal.resource.GrapheneMimeTypes;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Fail-closed navigation and resource rules for server bundle browsers. Each bundle browser gets its own ephemeral
@@ -33,6 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * handler.
  */
 public final class GrapheneBundleBrowsers {
+    private static final Pattern HEAD_TAG = Pattern.compile("<head(?:\\s[^>]*)?>", Pattern.CASE_INSENSITIVE);
     private static final GrapheneDebugLogger DEBUG_LOGGER = GrapheneDebugLogger.of(GrapheneBundleBrowsers.class);
     private static final String FILE_SYSTEM_READ_GUARD_PREFERENCE =
             "profile.default_content_setting_values.file_system_read_guard";
@@ -149,21 +151,12 @@ public final class GrapheneBundleBrowsers {
     static byte[] withNonceMeta(byte[] html, String nonce) {
         String text = new String(html, StandardCharsets.UTF_8);
         String meta = "<meta property=\"csp-nonce\" content=\"" + nonce + "\">";
-        String lower = text.toLowerCase(Locale.ROOT);
-        int head = lower.indexOf("<head");
-        while (head >= 0) {
-            char after = head + 5 < lower.length() ? lower.charAt(head + 5) : '>';
-            if (after == '>' || Character.isWhitespace(after)) {
-                break;
-            }
-            head = lower.indexOf("<head", head + 5);
-        }
+        Matcher head = HEAD_TAG.matcher(text);
         int insertAt;
-        if (head >= 0 && lower.indexOf('>', head) >= 0) {
-            insertAt = lower.indexOf('>', head) + 1;
+        if (head.find()) {
+            insertAt = head.end();
         } else {
-            int doctype = lower.startsWith("<!doctype") ? lower.indexOf('>') + 1 : 0;
-            insertAt = Math.max(0, doctype);
+            insertAt = text.regionMatches(true, 0, "<!doctype", 0, 9) ? text.indexOf('>') + 1 : 0;
         }
         return (text.substring(0, insertAt) + meta + text.substring(insertAt)).getBytes(StandardCharsets.UTF_8);
     }
