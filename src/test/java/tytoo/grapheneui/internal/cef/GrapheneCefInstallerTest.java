@@ -1,13 +1,45 @@
 package tytoo.grapheneui.internal.cef;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import tytoo.grapheneui.api.config.GrapheneGlobalConfig;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class GrapheneCefInstallerTest {
+    @Test
+    void onlyTestGamesAndAnExplicitFolderShareTheBrowser(@TempDir Path home) throws IOException {
+        assertEquals(Optional.empty(), GrapheneCefInstaller.sharedBase(null, false, home));
+        assertEquals(Optional.empty(), GrapheneCefInstaller.sharedBase(" ", false, home));
+        assertEquals(Optional.of(Path.of("cef")), GrapheneCefInstaller.sharedBase("cef", false, home));
+        assertEquals(Optional.of(home.resolve(".cache").resolve("graphene-cef")), GrapheneCefInstaller.sharedBase(null, true, home));
+
+        Path fileInTheWay = Files.createFile(home.resolve("not-a-folder"));
+        assertEquals(Optional.empty(), GrapheneCefInstaller.sharedBase(null, true, fileInTheWay));
+    }
+
+    @Test
+    void aSharedBrowserLeavesCacheAndLogInTheGameFolder(@TempDir Path shared) {
+        GrapheneGlobalConfig config = GrapheneGlobalConfig.builder().build();
+        assertEquals(GrapheneCefInstaller.resolveRunPath(config), GrapheneCefInstaller.resolveInstallPath(config));
+
+        System.setProperty(GrapheneCefInstaller.INSTALL_DIR_PROPERTY, shared.toString());
+        try {
+            assertTrue(GrapheneCefInstaller.sharesInstallPath());
+            assertTrue(GrapheneCefInstaller.resolveInstallPath(config).startsWith(shared.toAbsolutePath().normalize()));
+            assertTrue(GrapheneCefInstaller.resolveRunPath(config).startsWith(Path.of("jcef").toAbsolutePath().normalize()));
+        } finally {
+            System.clearProperty(GrapheneCefInstaller.INSTALL_DIR_PROPERTY);
+        }
+    }
+
     @Test
     void macCompatibilityArgsKeepGpuEnabledAndInProcess() {
         List<String> args = GrapheneCefInstaller.platformCompatibilityArgs(true, false, false);

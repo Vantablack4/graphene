@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tytoo.grapheneui.api.config.GrapheneGlobalConfig;
 import tytoo.grapheneui.api.config.GrapheneRemoteDebugConfig;
+import tytoo.grapheneui.internal.core.GrapheneStartupPolicy;
 import tytoo.grapheneui.internal.logging.GrapheneDebugLogger;
 import tytoo.grapheneui.internal.platform.GraphenePlatform;
 
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 public final class GrapheneCefInstaller {
@@ -36,6 +38,7 @@ public final class GrapheneCefInstaller {
     private static final String JCEFGITHUB_VERSION_FIELD = "version";
     private static final String ALLOW_UNSAFE_SOFTWARE_WEBGL_PROPERTY =
             "graphene.cef.allowUnsafeSoftwareWebGl";
+    static final String INSTALL_DIR_PROPERTY = "graphene.cef.installDir";
     private static final List<String> DISABLED_CHROME_FEATURES = List.of(
             "AutofillServerCommunication",
             "BackForwardCache",
@@ -67,6 +70,7 @@ public final class GrapheneCefInstaller {
     public static CefAppBuilder createBuilder(GrapheneGlobalConfig config) {
         GrapheneGlobalConfig validatedConfig = Objects.requireNonNull(config, "config");
         Path installPath = resolveInstallPath(validatedConfig);
+        Path runPath = resolveRunPath(validatedConfig);
         File installDir = installPath.toFile();
 
         CefAppBuilder cefAppBuilder = new CefAppBuilder();
@@ -79,7 +83,7 @@ public final class GrapheneCefInstaller {
         cefAppBuilder.addJcefArgs(RENDERING_ARGS.toArray(String[]::new));
 
         try {
-            Path cacheDirectory = Files.createDirectories(installPath.resolve("cache"));
+            Path cacheDirectory = Files.createDirectories(runPath.resolve("cache"));
             GrapheneCefComponentCache.prune(cacheDirectory);
             String cachePath = cacheDirectory.toAbsolutePath().toString();
             cefAppBuilder.getCefSettings().cache_path = cachePath;
@@ -88,7 +92,7 @@ public final class GrapheneCefInstaller {
             throw new IllegalStateException("Failed to create Graphene CEF cache directory", exception);
         }
 
-        cefAppBuilder.getCefSettings().log_file = installPath.resolve("logs.txt").toAbsolutePath().toString();
+        cefAppBuilder.getCefSettings().log_file = runPath.resolve("logs.txt").toAbsolutePath().toString();
         cefAppBuilder.getCefSettings().log_severity = CefSettings.LogSeverity.LOGSEVERITY_WARNING;
         cefAppBuilder.getCefSettings().windowless_rendering_enabled = true;
 
@@ -107,8 +111,52 @@ public final class GrapheneCefInstaller {
         return resolvePlatformIdentifier();
     }
 
+    /** Where the browser's program files are; {@link #resolveRunPath} is where one game keeps its cache and log. */
     static Path resolveInstallPath(GrapheneGlobalConfig config) {
-        Path basePath = config.resolvedJcefDownloadPath().toAbsolutePath().normalize();
+        return versionedPath(sharedBase().orElseGet(config::resolvedJcefDownloadPath));
+    }
+
+    static Path resolveRunPath(GrapheneGlobalConfig config) {
+        return versionedPath(config.resolvedJcefDownloadPath());
+    }
+
+    /** True when other games may use the same program files, so that only one of them may install. */
+    static boolean sharesInstallPath() {
+        return sharedBase().isPresent();
+    }
+
+    private static Optional<Path> sharedBase() {
+        return sharedBase(
+                System.getProperty(INSTALL_DIR_PROPERTY),
+                GrapheneStartupPolicy.isClientGameTest(),
+                Path.of(System.getProperty("user.home"))
+        );
+    }
+
+    /**
+     * Every client GameTest run has a run folder of its own, and each used to download and unpack its own 350 MB
+     * browser. They share one per user now. Players' games keep theirs in the game folder.
+     */
+    static Optional<Path> sharedBase(String configured, boolean clientGameTest, Path home) {
+        if (configured != null && !configured.isBlank()) {
+            return Optional.of(Path.of(configured));
+        }
+        if (!clientGameTest) {
+            return Optional.empty();
+        }
+
+        Path shared = home.resolve(".cache").resolve("graphene-cef");
+        try {
+            Files.createDirectories(shared);
+        } catch (IOException exception) {
+            LOGGER.warn("Cannot share the browser between test games in {}; this run gets its own", shared, exception);
+            return Optional.empty();
+        }
+        return Files.isWritable(shared) ? Optional.of(shared) : Optional.empty();
+    }
+
+    private static Path versionedPath(Path base) {
+        Path basePath = base.toAbsolutePath().normalize();
         String jcefMavenVersion = resolveJcefMavenVersion();
         String platformIdentifier = resolvePlatformIdentifier();
         return basePath.resolve(jcefMavenVersion).resolve(platformIdentifier).normalize();

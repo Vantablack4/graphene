@@ -387,12 +387,17 @@ public final class GrapheneCefRuntime implements GrapheneRuntime {
         }
 
         try {
-            GrapheneCefNativeBundleInstaller.forCurrentPlatform(
+            GrapheneCefNativeBundleInstaller installer = GrapheneCefNativeBundleInstaller.forCurrentPlatform(
                     installPath,
                     cefAppBuilder.getMirrors(),
                     GrapheneCefInstaller.resolveJcefMavenVersion(),
                     progressHandler
-            ).ensureInstalled();
+            );
+            if (GrapheneCefInstaller.sharesInstallPath()) {
+                installer.ensureInstalledShared();
+            } else {
+                installer.ensureInstalled();
+            }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(FAILED_INITIALIZATION_MESSAGE, exception);
