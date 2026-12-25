@@ -13,6 +13,7 @@ final class GrapheneInputBridge {
     private final Component uiComponent = new Component() {
     };
     private final GrapheneKeyboardInputBridge keyboardInputBridge = new GrapheneKeyboardInputBridge();
+    private boolean leftButtonDown;
 
     static int remapMouseCode(int button) {
         return switch (button) {
@@ -40,8 +41,17 @@ final class GrapheneInputBridge {
         return uiComponent;
     }
 
+    void releaseLeftButton() {
+        leftButtonDown = false;
+    }
+
+    /** Pages end a drag at the first event that does not name the left button. */
+    private int withLeftButton(int cefModifiers) {
+        return leftButtonDown ? cefModifiers | EventFlags.EVENTFLAG_LEFT_MOUSE_BUTTON : cefModifiers;
+    }
+
     void mouseMoved(GrapheneBrowser browser, int x, int y, int modifiers) {
-        int cefModifiers = toCefMouseModifiers(modifiers);
+        int cefModifiers = withLeftButton(toCefMouseModifiers(modifiers));
         CefMouseEvent event = new CefMouseEvent(
                 CefMouseEvent.MOUSEEVENT_MOVED,
                 x,
@@ -54,7 +64,7 @@ final class GrapheneInputBridge {
     }
 
     void mouseExited(GrapheneBrowser browser, int x, int y, int modifiers) {
-        int cefModifiers = toCefMouseModifiers(modifiers);
+        int cefModifiers = withLeftButton(toCefMouseModifiers(modifiers));
         CefMouseEvent event = new CefMouseEvent(
                 CefMouseEvent.MOUSEEVENT_EXITED,
                 x,
@@ -67,7 +77,7 @@ final class GrapheneInputBridge {
     }
 
     void mouseDragged(GrapheneBrowser browser, double x, double y, int button) {
-        int cefModifiers = toCefButtonDownModifier(button);
+        int cefModifiers = withLeftButton(toCefButtonDownModifier(button));
         CefMouseEvent event = new CefMouseEvent(
                 CefMouseEvent.MOUSEEVENT_DRAGGED,
                 (int) x,
@@ -81,7 +91,11 @@ final class GrapheneInputBridge {
 
     void mouseInteracted(GrapheneBrowser browser, int x, int y, int modifiers, int button, boolean pressed, int clickCount) {
         int cefButton = remapMouseCode(button);
-        int cefModifiers = toCefMouseModifiers(modifiers);
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+            leftButtonDown = pressed;
+        }
+
+        int cefModifiers = withLeftButton(toCefMouseModifiers(modifiers));
         if (pressed) {
             cefModifiers |= toCefButtonDownModifier(button);
         }

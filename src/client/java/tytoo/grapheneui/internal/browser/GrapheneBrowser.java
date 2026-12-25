@@ -485,6 +485,7 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
     }
 
     void cancelActiveDrag() {
+        inputBridge.releaseLeftButton();
         synchronized (dragSessionLock) {
             closeActiveDragSessionLocked();
         }
