@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * Messages from Java to the page. Until the page's document is locked they wait here in the order they were sent
@@ -24,6 +25,7 @@ final class GrapheneBridgeOutboundQueue {
     private final Object lock = new Object();
     private final LinkedHashMap<Object, Entry> queued = new LinkedHashMap<>();
     private final Dispatcher dispatcher;
+    private final Predicate<String> activeDocument;
     private final int maxQueuedMessages;
     private final GrapheneBridgeQueueOverflowPolicy overflowPolicy;
     private final GrapheneBridgeDiagnostics diagnostics;
@@ -32,11 +34,13 @@ final class GrapheneBridgeOutboundQueue {
 
     private GrapheneBridgeOutboundQueue(
             Dispatcher dispatcher,
+            Predicate<String> activeDocument,
             int maxQueuedMessages,
             GrapheneBridgeQueueOverflowPolicy overflowPolicy,
             GrapheneBridgeDiagnostics diagnostics
     ) {
         this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
+        this.activeDocument = Objects.requireNonNull(activeDocument, "activeDocument");
         if (maxQueuedMessages < 1) {
             throw new IllegalArgumentException("maxQueuedMessages must be >= 1");
         }
@@ -46,15 +50,18 @@ final class GrapheneBridgeOutboundQueue {
     }
 
     /**
-     * A queue whose dispatcher also receives the nonce of the document each message goes to.
+     * A queue whose dispatcher also receives the nonce of the document each message goes to. {@code activeDocument}
+     * tells whether a nonce is the current document's. It is asked under the queue's lock, so the owner must change
+     * the document before it calls {@link #markNotReady()}, and never call the queue under its own lock.
      */
     static GrapheneBridgeOutboundQueue stamped(
             Dispatcher dispatcher,
+            Predicate<String> activeDocument,
             int maxQueuedMessages,
             GrapheneBridgeQueueOverflowPolicy overflowPolicy,
             GrapheneBridgeDiagnostics diagnostics
     ) {
-        return new GrapheneBridgeOutboundQueue(dispatcher, maxQueuedMessages, overflowPolicy, diagnostics);
+        return new GrapheneBridgeOutboundQueue(dispatcher, activeDocument, maxQueuedMessages, overflowPolicy, diagnostics);
     }
 
     boolean isReady() {
@@ -73,18 +80,30 @@ final class GrapheneBridgeOutboundQueue {
 
     /**
      * Sends everything waiting to the document locked under {@code nonce}, in order. Messages stamped for another
-     * document are dropped.
+     * document are dropped. Does nothing when that document has been replaced.
      */
     void markReadyAndFlush(String nonce) {
+        synchronized (lock) {
+            if (state == State.READY && Objects.equals(readyNonce, nonce)) {
+                return;
+            }
+
+            if (!activeDocument.test(nonce)) {
+                return;
+            }
+
+            state = State.FLUSHING;
+            readyNonce = nonce;
+        }
+
         while (true) {
             List<Entry> toDispatch;
             synchronized (lock) {
-                if (state == State.READY && Objects.equals(readyNonce, nonce)) {
+                // Messages go out without the lock, and the page may have been replaced meanwhile.
+                if (state != State.FLUSHING || !Objects.equals(readyNonce, nonce) || !activeDocument.test(nonce)) {
                     return;
                 }
 
-                state = State.FLUSHING;
-                readyNonce = nonce;
                 if (queued.isEmpty()) {
                     state = State.READY;
                     return;
@@ -128,8 +147,10 @@ final class GrapheneBridgeOutboundQueue {
 
     private void enqueue(Object key, String json, String stamp) {
         synchronized (lock) {
-            if (state == State.READY) {
-                if (stamp != null && !stamp.equals(readyNonce)) {
+            boolean forOtherDocument = stamp != null && !stamp.equals(readyNonce);
+            // A message for a document that has just replaced the ready one waits for that document's lock.
+            if (state == State.READY && !(forOtherDocument && activeDocument.test(stamp))) {
+                if (forOtherDocument) {
                     DEBUG_LOGGER.debug("Dropped a bridge message stamped for another document size={}", json.length());
                     return;
                 }

@@ -18,6 +18,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -37,6 +38,8 @@ public final class GrapheneBridgeBootstrap {
     private static final String TOKEN_PARAMETER = "r=";
     private static final int MAX_SPLICE_BYTES = 8 * 1024 * 1024;
     private static final Pattern TOKEN = Pattern.compile("[0-9a-f]{32}");
+    private static final Pattern HEAD_TAG = Pattern.compile("<head(?:\\s[^>]*)?>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern HTML_TAG = Pattern.compile("<html(?:\\s[^>]*)?>", Pattern.CASE_INSENSITIVE);
     private static volatile GrapheneBridgeRuntime runtime;
     private static volatile Supplier<String> httpServerBaseUrl = () -> null;
 
@@ -137,24 +140,9 @@ public final class GrapheneBridgeBootstrap {
         }
 
         String text = new String(html, StandardCharsets.UTF_8);
-        String lower = text.toLowerCase(Locale.ROOT);
-        int insertAt = -1;
-        int head = tagStart(lower, "<head");
-        if (head >= 0) {
-            int close = lower.indexOf('>', head);
-            if (close > head) {
-                insertAt = close + 1;
-            }
-        }
-
+        int insertAt = tagEnd(text, HEAD_TAG);
         if (insertAt < 0) {
-            int html0 = tagStart(lower, "<html");
-            if (html0 >= 0) {
-                int close = lower.indexOf('>', html0);
-                if (close > html0) {
-                    insertAt = close + 1;
-                }
-            }
+            insertAt = tagEnd(text, HTML_TAG);
         }
 
         if (insertAt < 0) {
@@ -164,21 +152,9 @@ public final class GrapheneBridgeBootstrap {
         return (text.substring(0, insertAt) + scriptTag + text.substring(insertAt)).getBytes(StandardCharsets.UTF_8);
     }
 
-    private static int tagStart(String lowerText, String tag) {
-        int from = 0;
-        while (true) {
-            int index = lowerText.indexOf(tag, from);
-            if (index < 0 || index + tag.length() >= lowerText.length()) {
-                return -1;
-            }
-
-            char next = lowerText.charAt(index + tag.length());
-            if (next == '>' || Character.isWhitespace(next)) {
-                return index;
-            }
-
-            from = index + tag.length();
-        }
+    private static int tagEnd(String text, Pattern tag) {
+        Matcher matcher = tag.matcher(text);
+        return matcher.find() ? matcher.end() : -1;
     }
 
     static CefResourceHandler bootstrapResource(CefBrowser browser, String url) {

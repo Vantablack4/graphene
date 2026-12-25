@@ -14,6 +14,7 @@ final class GrapheneBridgeOutboundQueueTest {
         List<String> dispatchedMessages = new ArrayList<>();
         GrapheneBridgeOutboundQueue queue = GrapheneBridgeOutboundQueue.stamped(
                 (json, nonce) -> dispatchedMessages.add(json),
+                nonce -> true,
                 16,
                 GrapheneBridgeQueueOverflowPolicy.DROP_OLDEST,
                 GrapheneBridgeDiagnostics.noOp()
@@ -35,6 +36,7 @@ final class GrapheneBridgeOutboundQueueTest {
         List<String> dispatchedMessages = new ArrayList<>();
         GrapheneBridgeOutboundQueue queue = GrapheneBridgeOutboundQueue.stamped(
                 (json, nonce) -> dispatchedMessages.add(json),
+                nonce -> true,
                 16,
                 GrapheneBridgeQueueOverflowPolicy.DROP_OLDEST,
                 GrapheneBridgeDiagnostics.noOp()
@@ -52,6 +54,7 @@ final class GrapheneBridgeOutboundQueueTest {
         List<String> dispatchedMessages = new ArrayList<>();
         GrapheneBridgeOutboundQueue queue = GrapheneBridgeOutboundQueue.stamped(
                 (json, nonce) -> dispatchedMessages.add(json),
+                nonce -> true,
                 16,
                 GrapheneBridgeQueueOverflowPolicy.DROP_OLDEST,
                 GrapheneBridgeDiagnostics.noOp()

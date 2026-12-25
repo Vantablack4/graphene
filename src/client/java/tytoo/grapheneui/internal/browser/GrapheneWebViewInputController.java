@@ -82,6 +82,7 @@ public final class GrapheneWebViewInputController {
     }
 
     public void onMouseClicked(int button, boolean isDoubleClick, Point browserPoint) {
+        // After another button the game no longer reports the left one's drag, so the view has to follow the pointer itself.
         primaryPointerButtonDown = button == InputConstants.MOUSE_BUTTON_LEFT;
         int currentClickCount = resolveClickCount(button, isDoubleClick);
         pressedButton = button;

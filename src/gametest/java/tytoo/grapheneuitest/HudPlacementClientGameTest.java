@@ -55,7 +55,7 @@ public final class HudPlacementClientGameTest implements FabricClientGameTest {
             context.waitTicks(10);
             context.runOnClient(client -> client.gui.toastManager().clear());
             context.waitTicks(40);
-            expect(context, "test:net", HudSpot.LOOK, new HudArea(914, 338, 334, 142));
+            expect(context, "test:net", HudSpot.LOOK, new HudArea(914, 338, 334, 144));
             expect(context, "test:boat", HudSpot.TOP_LEFT, new HudArea(32, 32, 320, -1));
             shot(context, output, "live-quiet");
 
@@ -130,7 +130,8 @@ public final class HudPlacementClientGameTest implements FabricClientGameTest {
         for (HudShown one : shown) {
             if (!one.owner().equals(owner) || one.spot() != spot) continue;
             HudArea is = one.area();
-            if (is.x() != area.x() || is.y() != area.y() || is.width() != area.width()) {
+            boolean height = area.height() == -1 || is.height() == area.height();
+            if (is.x() != area.x() || is.y() != area.y() || is.width() != area.width() || !height) {
                 throw new AssertionError(owner + " stands at " + is + ", not " + area);
             }
             return;

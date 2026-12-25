@@ -48,6 +48,10 @@
       results[event.data.frame] = event.data;
       report();
     }
+
+    if (event.data && event.data.popup) {
+      globalThis.grapheneBridge.emit("test:popup", {});
+    }
   });
 
   function whenBridgeReady() {

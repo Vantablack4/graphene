@@ -96,6 +96,7 @@ public final class GrapheneBridgeEndpoint implements GrapheneBridge {
         this.handlers = new GrapheneBridgeHandlerRegistry(this.options.diagnostics());
         this.outboundQueue = GrapheneBridgeOutboundQueue.stamped(
                 this::dispatchToDom,
+                this::isActiveNonce,
                 this.options.maxQueuedOutboundMessages(),
                 this.options.queueOverflowPolicy(),
                 this.options.diagnostics()

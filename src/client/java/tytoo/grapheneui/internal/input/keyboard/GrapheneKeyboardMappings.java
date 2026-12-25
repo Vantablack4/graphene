@@ -287,18 +287,19 @@ final class GrapheneKeyboardMappings {
             {SDLScancode.SDL_SCANCODE_KP_PLUS},
             {SDLScancode.SDL_SCANCODE_KP_EQUALS}
     };
+    /** With the Win32 virtual key each one is while Num Lock is off. */
     private static final int[][] NUMPAD_TEXT_REQUIRING_NUM_LOCK = {
-            {SDLScancode.SDL_SCANCODE_KP_0},
-            {SDLScancode.SDL_SCANCODE_KP_1},
-            {SDLScancode.SDL_SCANCODE_KP_2},
-            {SDLScancode.SDL_SCANCODE_KP_3},
-            {SDLScancode.SDL_SCANCODE_KP_4},
-            {SDLScancode.SDL_SCANCODE_KP_5},
-            {SDLScancode.SDL_SCANCODE_KP_6},
-            {SDLScancode.SDL_SCANCODE_KP_7},
-            {SDLScancode.SDL_SCANCODE_KP_8},
-            {SDLScancode.SDL_SCANCODE_KP_9},
-            {SDLScancode.SDL_SCANCODE_KP_PERIOD}
+            {SDLScancode.SDL_SCANCODE_KP_0, WINDOWS_VK_INSERT},
+            {SDLScancode.SDL_SCANCODE_KP_1, KeyEvent.VK_END},
+            {SDLScancode.SDL_SCANCODE_KP_2, KeyEvent.VK_DOWN},
+            {SDLScancode.SDL_SCANCODE_KP_3, KeyEvent.VK_PAGE_DOWN},
+            {SDLScancode.SDL_SCANCODE_KP_4, KeyEvent.VK_LEFT},
+            {SDLScancode.SDL_SCANCODE_KP_5, KeyEvent.VK_CLEAR},
+            {SDLScancode.SDL_SCANCODE_KP_6, KeyEvent.VK_RIGHT},
+            {SDLScancode.SDL_SCANCODE_KP_7, KeyEvent.VK_HOME},
+            {SDLScancode.SDL_SCANCODE_KP_8, KeyEvent.VK_UP},
+            {SDLScancode.SDL_SCANCODE_KP_9, KeyEvent.VK_PAGE_UP},
+            {SDLScancode.SDL_SCANCODE_KP_PERIOD, WINDOWS_VK_DELETE}
     };
     private static final int[][] LAYOUT_DEPENDENT_KEYS = {
             {SDLScancode.SDL_SCANCODE_A},
@@ -566,7 +567,7 @@ final class GrapheneKeyboardMappings {
     private static final Map<Integer, Integer> SHIFTED_CHARACTER_BY_KEY = createByFirstColumn(KEY_TO_CHARACTER, 2);
     private static final Set<Integer> NUMPAD_KEYS_SET = createSetByFirstColumn(NUMPAD_KEYS);
     private static final Set<Integer> NUMPAD_TEXT_KEYS_SET = createSetByFirstColumn(NUMPAD_TEXT_KEYS);
-    private static final Set<Integer> NUMPAD_TEXT_REQUIRING_NUM_LOCK_SET = createSetByFirstColumn(NUMPAD_TEXT_REQUIRING_NUM_LOCK);
+    private static final Map<Integer, Integer> WINDOWS_VK_WITHOUT_NUM_LOCK = createByFirstColumn(NUMPAD_TEXT_REQUIRING_NUM_LOCK, 1);
     private static final Set<Integer> LAYOUT_DEPENDENT_KEYS_SET = createSetByFirstColumn(LAYOUT_DEPENDENT_KEYS);
     private static final Map<Integer, Integer> MAC_NATIVE_KEY_CODES_BY_KEY = createByFirstColumn(MAC_NATIVE_FROM_KEY, 1);
     private static final Map<Integer, Integer> MAC_NATIVE_KEY_CODES_BY_CHARACTER = createByFirstColumn(MAC_NATIVE_FROM_CHARACTER, 1);
@@ -611,7 +612,11 @@ final class GrapheneKeyboardMappings {
     }
 
     static boolean requiresNumLockForText(int keyCode) {
-        return NUMPAD_TEXT_REQUIRING_NUM_LOCK_SET.contains(keyCode);
+        return WINDOWS_VK_WITHOUT_NUM_LOCK.containsKey(keyCode);
+    }
+
+    static int windowsVkWithoutNumLock(int keyCode) {
+        return WINDOWS_VK_WITHOUT_NUM_LOCK.getOrDefault(keyCode, 0);
     }
 
     static boolean isLayoutDependentKey(int keyCode) {

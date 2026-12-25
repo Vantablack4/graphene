@@ -187,8 +187,10 @@ final class GrapheneCefNativeBundleInstaller {
             }
 
             attemptsWithoutProgress++;
-            Thread.sleep(backoffMillis);
-            backoffMillis = Math.min(MAX_BACKOFF_MILLIS, backoffMillis * 2);
+            if (attemptsWithoutProgress < MAX_ATTEMPTS_WITHOUT_PROGRESS) {
+                Thread.sleep(backoffMillis);
+                backoffMillis = Math.min(MAX_BACKOFF_MILLIS, backoffMillis * 2);
+            }
         }
 
         throw new IOException("CEF native download made no progress on any mirror", lastFailure);

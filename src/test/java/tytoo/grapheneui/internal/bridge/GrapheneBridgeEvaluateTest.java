@@ -101,6 +101,7 @@ final class GrapheneBridgeEvaluateTest {
         GrapheneBridgeOutboundQueue queue = GrapheneBridgeOutboundQueue.stamped(
                 (ignoredMessage, ignoredNonce) -> {
                 },
+                nonce -> true,
                 16,
                 GrapheneBridgeQueueOverflowPolicy.DROP_OLDEST,
                 GrapheneBridgeDiagnostics.noOp()
