@@ -1,0 +1,121 @@
+/* The colours of every Vantablack screen, HUD and dialog: dark stone and gold. This is the one place they are kept.
+
+   A page links this file before its own styles and names colours by role:
+     <link rel="stylesheet" href="../../../graphene-ui/theme/vantablack.css">
+   Java reads the same file through tytoo.grapheneui.api.theme.VantablackTheme, so a colour changed here changes
+   everywhere. Java reads the "--vb-name: #rrggbb;" and "--vb-name-rgb: r, g, b;" lines, one to a line. */
+
+:root {
+  /* One pixel of the game's interface. A page whose own unit differs sets this on its :root. */
+  --vb-px: 2px;
+
+  /* Surfaces, dark to light */
+  --vb-outline: #050505;
+  --vb-well-shade: #0c0c0c;
+  --vb-row-edge: #101010;
+  --vb-well: #121212;
+  --vb-ledge: #161616;
+  --vb-card: #1b1b1b;
+  --vb-card-raised: #1d1d1d;
+  --vb-window: #222222;
+  --vb-window-raised: #272727;
+  --vb-plate: #282828;
+  --vb-track: #292929;
+  --vb-off-frame: #2b2b2b;
+  --vb-strip: #2f2e2d;
+  --vb-edge: #343434;
+  --vb-row-lit: #383532;
+  --vb-bevel: #3b3a39;
+  --vb-side: #414141;
+  --vb-bevel-light: #4f4e4c;
+  --vb-side-light: #505050;
+  --vb-thumb: #666666;
+  --vb-field-edge: #7f7f7f;
+  --vb-bar-frame: #8c8882;
+
+  /* Text. text-off is for what is disabled; on a title bar or a highlighted row use text-muted instead. */
+  --vb-text: #f4f0e7;
+  --vb-text-bright: #e8e2d4;
+  --vb-text-2: #d0cbc1;
+  --vb-text-soft: #c9c3b7;
+  --vb-text-shade: #bab4a8;
+  --vb-label: #b3a88f;
+  --vb-text-note: #b0aaa0;
+  --vb-text-muted: #a8a39a;
+  --vb-text-off: #98938b;
+  --vb-text-dim: #918c83;
+
+  /* Gold */
+  --vb-gold: #dcad57;
+  --vb-gold-light: #f2d488;
+  --vb-gold-glint: #f8dd92;
+  --vb-gold-shine: #fff1c4;
+  --vb-gold-mid: #c8943c;
+  --vb-gold-dim: #b67d2c;
+  --vb-gold-shade: #a27433;
+  --vb-gold-ledge: #8a5a1f;
+  --vb-on-gold: #1a1206;
+
+  /* Danger */
+  --vb-danger-text: #f39391;
+  --vb-danger-light: #c4504e;
+  --vb-danger-hover: #9f3432;
+  --vb-danger: #a83a38;
+  --vb-danger-ledge: #8c2624;
+  --vb-danger-deep: #5e1b1a;
+  /* Dark red grounds: a warning line, a last-seconds bar, a missed cell, the far end of a hold bar */
+  --vb-danger-well: #271716;
+  --vb-danger-zone: #3a1b1a;
+  --vb-danger-cell: #4a2b2a;
+  --vb-danger-far: #5a2726;
+
+  /* The wheels: their pictures use these colours too (scripts/recolour_textures.py) */
+  --vb-wheel-tile: #1c1c1c;
+  --vb-wheel-ground: #141414;
+  --vb-wheel-shade: #080808;
+  --vb-wheel-lit: #3d3936;
+
+  /* For see-through colours: rgba(var(--vb-shade-rgb), 0.3) */
+  --vb-shade-rgb: 7, 7, 7;
+  --vb-shade-deep-rgb: 9, 9, 9;
+  --vb-glass-rgb: 12, 12, 12;
+  --vb-pane-rgb: 17, 17, 17;
+  --vb-text-rgb: 244, 240, 231;
+  --vb-gold-rgb: 220, 173, 87;
+  --vb-danger-ledge-rgb: 140, 38, 36;
+  /* What lies between a window and the world */
+  --vb-veil: rgba(0, 0, 0, 0.6);
+}
+
+/* The three finishes: flat bands that end on whole pixels of the interface, never a smooth gradient. */
+:root {
+  /* Brushed gold, top to bottom: the main gold button of a screen, and nothing else. */
+  --vb-brushed-1: #f2d488;
+  --vb-brushed-2: #e6b95b;
+  --vb-brushed-3: #d6a348;
+  --vb-brushed-4: #c48c39;
+  --vb-brushed-over-1: #fbe6a6;
+  --vb-brushed-over-2: #f0c971;
+  --vb-brushed-over-3: #e2b257;
+  --vb-brushed-over-4: #d19a45;
+  --vb-brushed-top: #fff3cb;
+  --vb-brushed-bottom: #b67d2c;
+  --vb-gold-face: linear-gradient(180deg, var(--vb-brushed-1) 0 round(25%, var(--vb-px)), var(--vb-brushed-2) 0 round(55%, var(--vb-px)), var(--vb-brushed-3) 0 round(80%, var(--vb-px)), var(--vb-brushed-4) 0);
+  --vb-gold-face-over: linear-gradient(180deg, var(--vb-brushed-over-1) 0 round(25%, var(--vb-px)), var(--vb-brushed-over-2) 0 round(55%, var(--vb-px)), var(--vb-brushed-over-3) 0 round(80%, var(--vb-px)), var(--vb-brushed-over-4) 0);
+  --vb-gold-lines: inset 0 var(--vb-px) 0 var(--vb-brushed-top), inset 0 calc(var(--vb-px) * -1) 0 var(--vb-brushed-bottom);
+  /* Light on a title bar, for the first 3, 7 and 13 pixels: warm white (255, 236, 206) at 7, 5 and 3% over --vb-strip.
+     Worked out, because a browser dithers see-through bands; work them out again when --vb-strip changes. */
+  --vb-title-light-1: #3e3b38;
+  --vb-title-light-2: #393835;
+  --vb-title-light-3: #353432;
+  --vb-title-light: linear-gradient(180deg, var(--vb-title-light-1) 0 calc(var(--vb-px) * 3), var(--vb-title-light-2) 0 calc(var(--vb-px) * 7), var(--vb-title-light-3) 0 calc(var(--vb-px) * 13), transparent 0);
+  /* Gold foil: large text in the title font, only for the one name a screen is about. Every line has its own bands. */
+  --vb-foil: linear-gradient(180deg, #fff1c4 0 round(25%, var(--vb-px)), #f0cb70 0 round(50%, var(--vb-px)), #d9a445 0 round(75%, var(--vb-px)), #b67d2c 0) 0 0 / 100% 1lh;
+}
+
+.vb-foil {
+  background: var(--vb-foil);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}

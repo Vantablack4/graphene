@@ -36,10 +36,10 @@ public final class PremultipliedAlphaClientGameTest implements FabricClientGameT
 
     private static final Layer[] LAYERS = {
             new Layer("white-half", 255, 255, 255, 0.5D),
-            new Layer("dim", 10, 7, 9, 0.35D),
+            new Layer("dim", 7, 7, 7, 0.35D),
             new Layer("red-quarter", 255, 0, 0, 0.25D),
-            new Layer("gold-most", 225, 190, 123, 0.8D),
-            new Layer("opaque", 0x39, 0x2a, 0x32, 1.0D)
+            new Layer("gold-most", 220, 173, 87, 0.8D),
+            new Layer("opaque", 0x2f, 0x2e, 0x2d, 1.0D)
     };
 
     @Override

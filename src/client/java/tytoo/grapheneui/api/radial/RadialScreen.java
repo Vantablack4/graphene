@@ -22,6 +22,7 @@ import tytoo.grapheneui.api.hud.HudButton;
 import tytoo.grapheneui.api.hud.HudCanvas;
 import tytoo.grapheneui.api.hud.HudColors;
 import tytoo.grapheneui.api.hud.HudKey;
+import tytoo.grapheneui.api.theme.VantablackTheme;
 import tytoo.grapheneui.internal.mixin.MouseHandlerAccessor;
 
 import java.util.ArrayList;
@@ -47,15 +48,15 @@ public class RadialScreen extends Screen implements HidesGameHud {
     private static final int CLICK_SPARE = 4;
     /** Font pixels kept beside the ring for the status line and the buttons. */
     private static final int SIDE = 50;
-    private static final int SHADE = 0x57120C10;
+    private static final int SHADE = VantablackTheme.alpha(VantablackTheme.OUTLINE, 0x57);
     private static final int TILE = HudColors.faded(HudColors.HOLLOW, 0.92D);
     private static final int TILE_EMPTY = HudColors.faded(HudColors.TRACK, 0.96D);
-    private static final int BEVEL_LIGHT = 0xFF6E5C66;
-    private static final int BEVEL_DARK = 0xFF0B0709;
-    private static final int BEVEL_FAINT = 0xFF170F13;
-    private static final int RIM_GOLD = 0xFFC9A463;
-    private static final int HUB_BEVEL_LIGHT = 0xFF4D3B45;
-    private static final int LENS_PRESSED = 0xFFEBCD92;
+    private static final int BEVEL_LIGHT = VantablackTheme.THUMB;
+    private static final int BEVEL_DARK = VantablackTheme.WHEEL_SHADE;
+    private static final int BEVEL_FAINT = VantablackTheme.ROW_EDGE;
+    private static final int RIM_GOLD = VantablackTheme.GOLD_DIM;
+    private static final int HUB_BEVEL_LIGHT = VantablackTheme.SIDE;
+    private static final int LENS_PRESSED = VantablackTheme.GOLD_LIGHT;
     /** The plus of an empty tile and the magnifying glass of the hub, in squares of 3 design pixels. */
     private static final int ART = 3;
     private static final String[] PLUS = {"..#..", "..#..", "#####", "..#..", "..#.."};
