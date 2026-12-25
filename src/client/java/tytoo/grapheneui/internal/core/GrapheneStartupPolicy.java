@@ -9,12 +9,16 @@ public final class GrapheneStartupPolicy {
     private GrapheneStartupPolicy() {
     }
 
+    public static boolean isClientGameTest() {
+        return System.getProperty(CLIENT_GAMETEST_PROPERTY) != null;
+    }
+
     public static boolean awaitsStartupOnCurrentThread() {
         String configured = System.getProperty(AWAIT_STARTUP_PROPERTY);
         if (configured != null) {
             return Boolean.parseBoolean(configured);
         }
 
-        return System.getProperty(CLIENT_GAMETEST_PROPERTY) != null || !McClient.isOnMainThread();
+        return isClientGameTest() || !McClient.isOnMainThread();
     }
 }

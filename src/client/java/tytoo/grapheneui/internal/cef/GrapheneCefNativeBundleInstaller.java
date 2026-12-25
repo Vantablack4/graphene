@@ -17,6 +17,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,6 +36,7 @@ import java.util.zip.ZipInputStream;
 final class GrapheneCefNativeBundleInstaller {
     private static final Logger LOGGER = LoggerFactory.getLogger(GrapheneCefNativeBundleInstaller.class);
     private static final String PARTIAL_SUFFIX = ".natives.part";
+    private static final String SHARED_LOCK_SUFFIX = ".installing";
     private static final String INSTALL_LOCK = "install.lock";
     private static final int BUFFER_SIZE = 64 * 1024;
     private static final int CONNECT_TIMEOUT_MILLIS = 15_000;
@@ -121,6 +124,16 @@ final class GrapheneCefNativeBundleInstaller {
             return CefInstallationChecker.checkInstallation(installDir.toFile());
         } catch (UnsupportedPlatformException exception) {
             throw new IllegalStateException("Failed to resolve current jcefgithub platform", exception);
+        }
+    }
+
+    /** For a folder that several games use at once: one installs, the others wait for it and use the result. */
+    void ensureInstalledShared() throws IOException, InterruptedException {
+        Files.createDirectories(installDir.getParent());
+        Path lockFile = installDir.resolveSibling(installDir.getFileName() + SHARED_LOCK_SUFFIX);
+        try (FileChannel channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+             FileLock ignored = channel.lock()) {
+            ensureInstalled();
         }
     }
 

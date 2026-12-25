@@ -4,6 +4,8 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
+import io.github.trethore.jcefgithub.CefBuildInfo;
+import io.github.trethore.jcefgithub.EnumPlatform;
 import io.github.trethore.jcefgithub.EnumProgress;
 import io.github.trethore.jcefgithub.IProgressHandler;
 import io.github.trethore.jcefgithub.shaded.commons.compress.archivers.tar.TarArchiveEntry;
@@ -231,6 +233,20 @@ final class GrapheneCefNativeBundleInstallerTest {
         installer.ensureInstalled();
 
         assertEquals(List.of("bytes=" + bundle.length / 3 + "-"), rangeHeaders);
+        assertInstalled(installDir);
+    }
+
+    @Test
+    void aSharedFolderIsDownloadedOnceForAllGames() throws Exception {
+        Path installDir = installDir();
+        installer(installDir, "/natives.jar").ensureInstalledShared();
+        // Real natives carry this file; jcefgithub recognises an installed copy by it.
+        Files.writeString(installDir.resolve("build_meta.json"), "{\"jcef_url\":\"\",\"release_url\":\"\",\"release_tag\":\""
+                + CefBuildInfo.fromClasspath().getReleaseTag() + "\",\"platform\":\""
+                + EnumPlatform.getCurrentPlatform().getIdentifier() + "\"}");
+        installer(installDir, "/natives.jar").ensureInstalledShared();
+
+        assertEquals(1, rangeHeaders.size());
         assertInstalled(installDir);
     }
 
