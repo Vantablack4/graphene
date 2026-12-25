@@ -85,10 +85,8 @@ public final class GrapheneKeyboardInputBridge {
                 && isNumpadTextModeEnabled(keyCode, numLockEnabled);
 
         if (treatNumpadAsText) {
+            // The system sends the character itself; only it knows whether the layout's decimal key is a comma.
             dispatchNumpadTextKeyEvent(keyEventSink, keyCode, pressed, resolvedModifiers, numLockEnabled);
-            if (pressed) {
-                dispatchSyntheticTypedCharacter(keyEventSink, keyCode, character, resolvedModifiers, numLockEnabled);
-            }
             return;
         }
 

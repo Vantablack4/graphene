@@ -5,6 +5,7 @@ import org.cef.misc.EventFlags;
 import org.lwjgl.sdl.SDLKeyboard;
 import org.lwjgl.sdl.SDLScancode;
 import tytoo.grapheneui.internal.input.GrapheneInputModifierUtil;
+import tytoo.grapheneui.internal.platform.GraphenePlatform;
 
 import java.awt.event.KeyEvent;
 import java.util.function.IntUnaryOperator;
@@ -87,7 +88,8 @@ final class GrapheneKeyboardSharedUtil {
     static int resolveDomKeyCode(int keyCode, char character, boolean numLockEnabled) {
         if (GrapheneKeyboardMappings.isNumpadKey(keyCode)) {
             if (GrapheneKeyboardMappings.requiresNumLockForText(keyCode) && !numLockEnabled) {
-                return 0;
+                // A Mac has no Num Lock: its numpad types digits, which arrive as characters.
+                return GraphenePlatform.isMac() ? 0 : GrapheneKeyboardMappings.windowsVkWithoutNumLock(keyCode);
             }
 
             int mappedKeyCode = GrapheneKeyboardMappings.windowsVkFromKey(keyCode);
