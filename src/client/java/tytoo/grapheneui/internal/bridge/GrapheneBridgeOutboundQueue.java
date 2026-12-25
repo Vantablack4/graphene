@@ -76,15 +76,23 @@ final class GrapheneBridgeOutboundQueue {
      * document are dropped.
      */
     void markReadyAndFlush(String nonce) {
+        synchronized (lock) {
+            if (state == State.READY && Objects.equals(readyNonce, nonce)) {
+                return;
+            }
+
+            state = State.FLUSHING;
+            readyNonce = nonce;
+        }
+
         while (true) {
             List<Entry> toDispatch;
             synchronized (lock) {
-                if (state == State.READY && Objects.equals(readyNonce, nonce)) {
+                // Messages go out without the lock, and the page may have been replaced meanwhile.
+                if (state != State.FLUSHING || !Objects.equals(readyNonce, nonce)) {
                     return;
                 }
 
-                state = State.FLUSHING;
-                readyNonce = nonce;
                 if (queued.isEmpty()) {
                     state = State.READY;
                     return;
