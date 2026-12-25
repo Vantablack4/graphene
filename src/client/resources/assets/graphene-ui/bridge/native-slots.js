@@ -158,7 +158,6 @@
         document.addEventListener("scroll", grapheneNativeSlotsOnLayoutChanged, true);
         globalThis.addEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
         globalThis.addEventListener("pagehide", grapheneNativeSlotsOnPageHide);
-        globalThis.addEventListener("beforeunload", grapheneNativeSlotsOnBeforeUnload);
         globalThis.visualViewport.addEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
         globalThis.visualViewport.addEventListener("scroll", grapheneNativeSlotsOnLayoutChanged);
 
@@ -251,7 +250,6 @@
         document.removeEventListener("scroll", grapheneNativeSlotsOnLayoutChanged, true);
         globalThis.removeEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
         globalThis.removeEventListener("pagehide", grapheneNativeSlotsOnPageHide);
-        globalThis.removeEventListener("beforeunload", grapheneNativeSlotsOnBeforeUnload);
         globalThis.visualViewport.removeEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
         globalThis.visualViewport.removeEventListener("scroll", grapheneNativeSlotsOnLayoutChanged);
 
@@ -360,10 +358,6 @@
 
     function grapheneNativeSlotsOnPageHide() {
         grapheneNativeSlotsCleanup("pagehide");
-    }
-
-    function grapheneNativeSlotsOnBeforeUnload() {
-        grapheneNativeSlotsCleanup("beforeunload");
     }
 
     function grapheneNativeSlotsCancelScheduledFlush() {
