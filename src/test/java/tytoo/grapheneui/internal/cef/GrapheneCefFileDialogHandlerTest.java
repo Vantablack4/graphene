@@ -2,6 +2,9 @@ package tytoo.grapheneui.internal.cef;
 
 import org.cef.handler.CefDialogHandler;
 import org.junit.jupiter.api.Test;
+import tytoo.grapheneui.api.surface.BrowserSurfaceDownloads;
+import tytoo.grapheneui.internal.browser.GrapheneBrowser;
+import tytoo.grapheneui.internal.browser.GrapheneBrowserPolicy;
 import tytoo.grapheneui.internal.cef.alert.GrapheneFolderUploadDialogManager;
 
 import java.util.Vector;
@@ -12,9 +15,11 @@ final class GrapheneCefFileDialogHandlerTest {
     @Test
     void suppressesFolderDialogWhenCallbackIsMissing() {
         GrapheneCefFileDialogHandler handler = new GrapheneCefFileDialogHandler(new GrapheneFolderUploadDialogManager());
+        GrapheneBrowser browser = new GrapheneBrowser(null, "about:blank", false, null);
+        browser.setPolicy(new GrapheneBrowserPolicy(true, BrowserSurfaceDownloads.NONE, false));
 
         boolean handled = handler.onFileDialog(
-                null,
+                browser,
                 CefDialogHandler.FileDialogMode.FILE_DIALOG_OPEN_FOLDER,
                 "Select Folder",
                 null,

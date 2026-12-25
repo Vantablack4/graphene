@@ -6,11 +6,8 @@
 </head>
 <body>
 <script>
-  window.cefQuery({
-    request: JSON.stringify({ bridge: "graphene-ui", version: 1, kind: "event", channel: "test:popup", payload: {} }),
-    onSuccess: function () {},
-    onFailure: function () {}
-  });
+  // The bridge refuses a popup's own calls, so the page that has the bridge reports that this one loaded.
+  window.opener.top.postMessage({ popup: true }, "*");
 </script>
 </body>
 </html>
