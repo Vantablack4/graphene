@@ -10,7 +10,7 @@ final class GrapheneSkinSlotLayoutTest {
     void containKeepsWidePreviewScaleWhileCenteringThePlayer() {
         GrapheneNativeSlotScreenRect bounds = new GrapheneNativeSlotScreenRect(20, 40, 260, 500);
 
-        GrapheneSkinSlotLayout layout = GrapheneSkinSlotLayout.contain(bounds, 0.5F);
+        GrapheneSkinSlotLayout layout = GrapheneSkinSlotLayout.contain(bounds, 0.5F, GrapheneSkinSlotLayout.containScale(bounds));
 
         assertEquals(144.44444F, layout.scale(), 0.0001F);
         assertModelCenter(bounds, layout, 0.5F);
@@ -20,7 +20,7 @@ final class GrapheneSkinSlotLayoutTest {
     void containShrinksThePlayerToFitACompactPreview() {
         GrapheneNativeSlotScreenRect bounds = new GrapheneNativeSlotScreenRect(20, 40, 260, 165);
 
-        GrapheneSkinSlotLayout layout = GrapheneSkinSlotLayout.contain(bounds, 0.5F);
+        GrapheneSkinSlotLayout layout = GrapheneSkinSlotLayout.contain(bounds, 0.5F, GrapheneSkinSlotLayout.containScale(bounds));
 
         assertEquals(68.75F, layout.scale(), 0.0001F);
         assertModelCenter(bounds, layout, 0.5F);

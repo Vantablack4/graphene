@@ -23,10 +23,6 @@ final class GrapheneBridgeRequestLifecycle {
         this.outboundQueue = Objects.requireNonNull(outboundQueue, "outboundQueue");
     }
 
-    CompletableFuture<String> request(String channel, String payloadJson, Duration timeout) {
-        return request(channel, payloadJson, timeout, () -> null);
-    }
-
     CompletableFuture<String> request(String channel, String payloadJson, Duration timeout, Supplier<String> stamp) {
         String requestId = "java-" + requestSequence.incrementAndGet();
         CompletableFuture<String> responseFuture = pendingRequests.register(requestId, timeout);
@@ -55,10 +51,6 @@ final class GrapheneBridgeRequestLifecycle {
         }
 
         return responseFuture;
-    }
-
-    CompletableFuture<String> evaluate(String script, Duration timeout, Consumer<String> scriptRunner) {
-        return evaluate(script, timeout, null, scriptRunner);
     }
 
     CompletableFuture<String> evaluate(String script, Duration timeout, String nonce, Consumer<String> scriptRunner) {
@@ -90,11 +82,6 @@ final class GrapheneBridgeRequestLifecycle {
         for (CompletableFuture<String> future : detached) {
             future.completeExceptionally(throwable);
         }
-    }
-
-    void failAllForPageChange() {
-        DEBUG_LOGGER.debug("Failing all pending bridge requests because page changed");
-        pendingRequests.failAll(new IllegalStateException("Bridge page changed before a response was received"));
     }
 
     void failAllForClose() {

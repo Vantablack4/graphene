@@ -3,7 +3,6 @@
         return;
     }
 
-    const GRAPHENE_NATIVE_SLOTS_INSTALLED_FLAG = "__grapheneNativeSlotsInstalled";
     const GRAPHENE_NATIVE_SLOTS_DEBUG_FLAG = "__grapheneNativeSlotsDebug";
     const GRAPHENE_NATIVE_SLOTS_VERSION = 1;
     const GRAPHENE_NATIVE_SLOTS_FRAME_CHANNEL = "graphene:native-slots:v1:frame";
@@ -19,7 +18,6 @@
 
     let grapheneNativeSlotsSequence = 0;
     let grapheneNativeSlotsFrameHandle = 0;
-    let grapheneNativeSlotsFrameHandleIsAnimationFrame = false;
     let grapheneNativeSlotsPendingReason = null;
     let grapheneNativeSlotsBridgeRetryHandle = 0;
     let grapheneNativeSlotsResizeObserver = null;
@@ -32,17 +30,11 @@
     }
 
     function grapheneNativeSlotsReportSuppressedError(context, error) {
-        const consoleObject = globalThis.console;
-        if (consoleObject && typeof consoleObject.debug === "function") {
-            consoleObject.debug("[GrapheneNativeSlots] " + context, error);
-        }
+        console.debug("[GrapheneNativeSlots] " + context, error);
     }
 
     function grapheneNativeSlotsWarn(message) {
-        const consoleObject = globalThis.console;
-        if (consoleObject && typeof consoleObject.warn === "function") {
-            consoleObject.warn("[GrapheneNativeSlots] " + message);
-        }
+        console.warn("[GrapheneNativeSlots] " + message);
     }
 
     function grapheneNativeSlotsDebug(message) {
@@ -50,10 +42,7 @@
             return;
         }
 
-        const consoleObject = globalThis.console;
-        if (consoleObject && typeof consoleObject.debug === "function") {
-            consoleObject.debug("[GrapheneNativeSlots] " + message);
-        }
+        console.debug("[GrapheneNativeSlots] " + message);
     }
 
     function grapheneNativeSlotsCreatePageId() {
@@ -92,10 +81,6 @@
         return value === undefined ? null : value;
     }
 
-    function grapheneNativeSlotsHasOwn(objectValue, key) {
-        return Object.hasOwn(objectValue, key);
-    }
-
     function grapheneNativeSlotsIsObject(value) {
         return Boolean(value) && typeof value === "object";
     }
@@ -109,11 +94,11 @@
             return false;
         }
 
-        return grapheneNativeSlotsHasOwn(value, "kind")
-            || grapheneNativeSlotsHasOwn(value, "payload")
-            || grapheneNativeSlotsHasOwn(value, "render")
-            || grapheneNativeSlotsHasOwn(value, "handoff")
-            || grapheneNativeSlotsHasOwn(value, "element");
+        return Object.hasOwn(value, "kind")
+            || Object.hasOwn(value, "payload")
+            || Object.hasOwn(value, "render")
+            || Object.hasOwn(value, "handoff")
+            || Object.hasOwn(value, "element");
     }
 
     function grapheneNativeSlotsResolveBridge() {
@@ -157,10 +142,6 @@
             return;
         }
 
-        if (typeof globalThis.setTimeout !== "function") {
-            return;
-        }
-
         grapheneNativeSlotsBridgeRetryHandle = globalThis.setTimeout(function () {
             grapheneNativeSlotsBridgeRetryHandle = 0;
             grapheneNativeSlotsFlush("bridge-retry");
@@ -174,21 +155,12 @@
 
         grapheneNativeSlotsLifecycleInstalled = true;
 
-        if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
-            document.addEventListener("scroll", grapheneNativeSlotsOnLayoutChanged, true);
-        }
-
-        if (typeof globalThis.addEventListener === "function") {
-            globalThis.addEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
-            globalThis.addEventListener("pagehide", grapheneNativeSlotsOnPageHide);
-            globalThis.addEventListener("beforeunload", grapheneNativeSlotsOnBeforeUnload);
-        }
-
-        const visualViewport = globalThis.visualViewport;
-        if (visualViewport && typeof visualViewport.addEventListener === "function") {
-            visualViewport.addEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
-            visualViewport.addEventListener("scroll", grapheneNativeSlotsOnLayoutChanged);
-        }
+        document.addEventListener("scroll", grapheneNativeSlotsOnLayoutChanged, true);
+        globalThis.addEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
+        globalThis.addEventListener("pagehide", grapheneNativeSlotsOnPageHide);
+        globalThis.addEventListener("beforeunload", grapheneNativeSlotsOnBeforeUnload);
+        globalThis.visualViewport.addEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
+        globalThis.visualViewport.addEventListener("scroll", grapheneNativeSlotsOnLayoutChanged);
 
         grapheneNativeSlotsInstallVisibilityWatch();
     }
@@ -199,14 +171,8 @@
      * schedule a re-measure instead; the flush is coalesced to one per frame.
      */
     function grapheneNativeSlotsInstallVisibilityWatch() {
-        if (typeof document === "undefined") {
-            return;
-        }
-
-        if (typeof document.addEventListener === "function") {
-            document.addEventListener("transitionend", grapheneNativeSlotsOnVisibilityMaybeChanged, true);
-            document.addEventListener("animationend", grapheneNativeSlotsOnVisibilityMaybeChanged, true);
-        }
+        document.addEventListener("transitionend", grapheneNativeSlotsOnVisibilityMaybeChanged, true);
+        document.addEventListener("animationend", grapheneNativeSlotsOnVisibilityMaybeChanged, true);
 
         if (!grapheneNativeSlotsMutationObserver && typeof globalThis.MutationObserver === "function" && document.documentElement) {
             try {
@@ -224,10 +190,8 @@
     }
 
     function grapheneNativeSlotsUninstallVisibilityWatch() {
-        if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
-            document.removeEventListener("transitionend", grapheneNativeSlotsOnVisibilityMaybeChanged, true);
-            document.removeEventListener("animationend", grapheneNativeSlotsOnVisibilityMaybeChanged, true);
-        }
+        document.removeEventListener("transitionend", grapheneNativeSlotsOnVisibilityMaybeChanged, true);
+        document.removeEventListener("animationend", grapheneNativeSlotsOnVisibilityMaybeChanged, true);
 
         if (grapheneNativeSlotsMutationObserver) {
             try {
@@ -268,38 +232,13 @@
      * visibility:hidden, not opacity:0 (on it or an ancestor) and not skipped by content-visibility.
      */
     function grapheneNativeSlotsIsShown(element) {
-        if (typeof element.checkVisibility === "function") {
-            return element.checkVisibility({
-                contentVisibilityAuto: true,
-                opacityProperty: true,
-                visibilityProperty: true,
-                checkOpacity: true,
-                checkVisibilityCSS: true
-            });
-        }
-
-        if (element.hidden) {
-            return false;
-        }
-
-        if (typeof globalThis.getComputedStyle !== "function") {
-            return true;
-        }
-
-        const style = globalThis.getComputedStyle(element);
-        if (style.visibility === "hidden" || style.visibility === "collapse" || style.display === "none") {
-            return false;
-        }
-
-        let node = element;
-        while (node && node.nodeType === 1) {
-            if (Number(globalThis.getComputedStyle(node).opacity) === 0) {
-                return false;
-            }
-            node = node.parentElement;
-        }
-
-        return true;
+        return element.checkVisibility({
+            contentVisibilityAuto: true,
+            opacityProperty: true,
+            visibilityProperty: true,
+            checkOpacity: true,
+            checkVisibilityCSS: true
+        });
     }
 
     function grapheneNativeSlotsUninstallLifecycle() {
@@ -309,21 +248,12 @@
 
         grapheneNativeSlotsLifecycleInstalled = false;
 
-        if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
-            document.removeEventListener("scroll", grapheneNativeSlotsOnLayoutChanged, true);
-        }
-
-        if (typeof globalThis.removeEventListener === "function") {
-            globalThis.removeEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
-            globalThis.removeEventListener("pagehide", grapheneNativeSlotsOnPageHide);
-            globalThis.removeEventListener("beforeunload", grapheneNativeSlotsOnBeforeUnload);
-        }
-
-        const visualViewport = globalThis.visualViewport;
-        if (visualViewport && typeof visualViewport.removeEventListener === "function") {
-            visualViewport.removeEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
-            visualViewport.removeEventListener("scroll", grapheneNativeSlotsOnLayoutChanged);
-        }
+        document.removeEventListener("scroll", grapheneNativeSlotsOnLayoutChanged, true);
+        globalThis.removeEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
+        globalThis.removeEventListener("pagehide", grapheneNativeSlotsOnPageHide);
+        globalThis.removeEventListener("beforeunload", grapheneNativeSlotsOnBeforeUnload);
+        globalThis.visualViewport.removeEventListener("resize", grapheneNativeSlotsOnLayoutChanged);
+        globalThis.visualViewport.removeEventListener("scroll", grapheneNativeSlotsOnLayoutChanged);
 
         grapheneNativeSlotsUninstallVisibilityWatch();
     }
@@ -441,14 +371,8 @@
             return;
         }
 
-        if (grapheneNativeSlotsFrameHandleIsAnimationFrame && typeof globalThis.cancelAnimationFrame === "function") {
-            globalThis.cancelAnimationFrame(grapheneNativeSlotsFrameHandle);
-        } else if (!grapheneNativeSlotsFrameHandleIsAnimationFrame && typeof globalThis.clearTimeout === "function") {
-            globalThis.clearTimeout(grapheneNativeSlotsFrameHandle);
-        }
-
+        globalThis.cancelAnimationFrame(grapheneNativeSlotsFrameHandle);
         grapheneNativeSlotsFrameHandle = 0;
-        grapheneNativeSlotsFrameHandleIsAnimationFrame = false;
     }
 
     function grapheneNativeSlotsScheduleFlush(reason) {
@@ -462,27 +386,12 @@
             return;
         }
 
-        if (typeof globalThis.requestAnimationFrame === "function") {
-            grapheneNativeSlotsFrameHandleIsAnimationFrame = true;
-            grapheneNativeSlotsFrameHandle = globalThis.requestAnimationFrame(function () {
-                grapheneNativeSlotsFrameHandle = 0;
-                grapheneNativeSlotsFrameHandleIsAnimationFrame = false;
-                const flushReason = grapheneNativeSlotsPendingReason || "animation-frame";
-                grapheneNativeSlotsPendingReason = null;
-                grapheneNativeSlotsFlush(flushReason);
-            });
-            return;
-        }
-
-        if (typeof globalThis.setTimeout === "function") {
-            grapheneNativeSlotsFrameHandleIsAnimationFrame = false;
-            grapheneNativeSlotsFrameHandle = globalThis.setTimeout(function () {
-                grapheneNativeSlotsFrameHandle = 0;
-                const flushReason = grapheneNativeSlotsPendingReason || "timeout";
-                grapheneNativeSlotsPendingReason = null;
-                grapheneNativeSlotsFlush(flushReason);
-            }, 16);
-        }
+        grapheneNativeSlotsFrameHandle = globalThis.requestAnimationFrame(function () {
+            grapheneNativeSlotsFrameHandle = 0;
+            const flushReason = grapheneNativeSlotsPendingReason || "animation-frame";
+            grapheneNativeSlotsPendingReason = null;
+            grapheneNativeSlotsFlush(flushReason);
+        });
     }
 
     function grapheneNativeSlotsCreateRecord(id, options) {
@@ -542,23 +451,23 @@
     }
 
     function grapheneNativeSlotsApplyOptions(record, options) {
-        if (grapheneNativeSlotsHasOwn(options, "kind")) {
+        if (Object.hasOwn(options, "kind")) {
             record.kind = grapheneNativeSlotsNormalizeKind(options.kind);
         }
 
-        if (grapheneNativeSlotsHasOwn(options, "payload")) {
+        if (Object.hasOwn(options, "payload")) {
             record.payload = grapheneNativeSlotsNormalizeData(options.payload);
         }
 
-        if (grapheneNativeSlotsHasOwn(options, "render")) {
+        if (Object.hasOwn(options, "render")) {
             record.render = grapheneNativeSlotsNormalizeData(options.render);
         }
 
-        if (grapheneNativeSlotsHasOwn(options, "handoff")) {
+        if (Object.hasOwn(options, "handoff")) {
             record.handoff = grapheneNativeSlotsNormalizeData(options.handoff);
         }
 
-        if (grapheneNativeSlotsHasOwn(options, "element")) {
+        if (Object.hasOwn(options, "element")) {
             grapheneNativeSlotsAttach(record.id, options.element);
         }
     }
@@ -618,7 +527,7 @@
         grapheneNativeSlotsRecords.set(id, record);
         grapheneNativeSlotsRemovedIds.delete(id);
 
-        if (grapheneNativeSlotsHasOwn(options, "element")) {
+        if (Object.hasOwn(options, "element")) {
             grapheneNativeSlotsAttach(id, options.element);
         }
 
@@ -758,10 +667,6 @@
      * clips the slot; an empty rect when an ancestor hides it completely.
      */
     function grapheneNativeSlotsClipRect(element) {
-        if (typeof globalThis.getComputedStyle !== "function") {
-            return null;
-        }
-
         let left = -Infinity;
         let top = -Infinity;
         let right = Infinity;

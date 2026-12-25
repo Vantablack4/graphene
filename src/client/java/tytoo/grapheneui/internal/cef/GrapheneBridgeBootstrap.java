@@ -84,7 +84,7 @@ public final class GrapheneBridgeBootstrap {
      * The script tag to splice into the HTML of {@code request}, or {@code null} when the page gets none.
      */
     static String scriptTagFor(CefBrowser browser, CefFrame frame, CefRequest request) {
-        String origin = request == null ? null : origin(request.getURL());
+        String origin = request == null ? null : GrapheneOrigins.of(request.getURL());
         String token = origin == null ? null : tokenFor(browser, frame, request);
         return token == null ? null : scriptTag(origin, token);
     }
@@ -225,26 +225,6 @@ public final class GrapheneBridgeBootstrap {
         } catch (IllegalArgumentException ignored) {
             return null;
         }
-    }
-
-    private static String origin(String url) {
-        if (url == null) {
-            return null;
-        }
-
-        int schemeEnd = url.indexOf("://");
-        if (schemeEnd <= 0) {
-            return null;
-        }
-
-        int pathStart = url.indexOf('/', schemeEnd + 3);
-        int queryStart = url.indexOf('?', schemeEnd + 3);
-        int end = pathStart < 0 ? url.length() : pathStart;
-        if (queryStart >= 0 && queryStart < end) {
-            end = queryStart;
-        }
-
-        return url.substring(0, end);
     }
 
     private static final class ScriptResourceHandler extends CefResourceHandlerAdapter {

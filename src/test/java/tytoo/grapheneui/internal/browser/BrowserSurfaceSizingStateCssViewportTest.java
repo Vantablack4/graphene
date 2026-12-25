@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 final class BrowserSurfaceSizingStateCssViewportTest {
     @Test
     void cssViewportFollowsTheSurfaceWhileTheZoomAbsorbsTheGuiScale() {
-        BrowserSurfaceSizingState sizing = new BrowserSurfaceSizingState(480, 270, true, 1, 1, null, 4.0, 4.0);
+        BrowserSurfaceSizingState sizing = new BrowserSurfaceSizingState(480, 270, true, 1, 1, null, 4.0, 4.0, false, 0.0);
 
         BrowserSurfaceSizingState.CssViewport viewport = sizing.cssViewport(2.0);
 
@@ -19,7 +19,7 @@ final class BrowserSurfaceSizingStateCssViewportTest {
 
     @Test
     void sameWindowAtALowerGuiScaleGetsALargerCssViewportAtTheSameResolution() {
-        BrowserSurfaceSizingState sizing = new BrowserSurfaceSizingState(480, 270, true, 1, 1, null, 4.0, 4.0);
+        BrowserSurfaceSizingState sizing = new BrowserSurfaceSizingState(480, 270, true, 1, 1, null, 4.0, 4.0, false, 0.0);
         sizing.setSurfaceSize(960, 540, 2.0, 2.0);
 
         BrowserSurfaceSizingState.CssViewport viewport = sizing.cssViewport(2.0);
@@ -31,7 +31,7 @@ final class BrowserSurfaceSizingStateCssViewportTest {
 
     @Test
     void fractionalZoomStillCoversTheWholeBrowserResolution() {
-        BrowserSurfaceSizingState sizing = new BrowserSurfaceSizingState(640, 360, true, 1, 1, null, 3.0, 3.0);
+        BrowserSurfaceSizingState sizing = new BrowserSurfaceSizingState(640, 360, true, 1, 1, null, 3.0, 3.0, false, 0.0);
 
         BrowserSurfaceSizingState.CssViewport viewport = sizing.cssViewport(2.0);
 
@@ -43,7 +43,7 @@ final class BrowserSurfaceSizingStateCssViewportTest {
     @Test
     void integerPixelScaleKeepsEveryFrameAWholeNumberOfPixelsInOddWindows() {
         double windowScale = 1255.0 / 628.0;
-        BrowserSurfaceSizingState sizing = new BrowserSurfaceSizingState(628, 350, true, 1, 1, null, windowScale, 699.0 / 350.0, true);
+        BrowserSurfaceSizingState sizing = new BrowserSurfaceSizingState(628, 350, true, 1, 1, null, windowScale, 699.0 / 350.0, true, 0.0);
 
         BrowserSurfaceSizingState.CssViewport viewport = sizing.cssViewport(2.0);
 

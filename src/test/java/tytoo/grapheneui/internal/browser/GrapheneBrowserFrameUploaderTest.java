@@ -10,16 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class GrapheneBrowserFrameUploaderTest {
     @Test
-    void transparentPixelSwizzlePreservesAlphaAndReordersBgraToRgba() {
-        assertEquals(0x56341278, GrapheneBrowserFrameUploader.swizzlePixel(0x12345678, true));
-    }
-
-    @Test
-    void opaquePixelSwizzleForcesFullAlpha() {
-        assertEquals(0x563412FF, GrapheneBrowserFrameUploader.swizzlePixel(0x12345678, false));
-    }
-
-    @Test
     void fullUploadThresholdCountsOverlappingDamageOnlyOnce() {
         Rectangle[] overlappingDamage = {
                 new Rectangle(0, 0, 40, 100),

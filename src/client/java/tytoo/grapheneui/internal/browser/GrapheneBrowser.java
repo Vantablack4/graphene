@@ -77,26 +77,6 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
             String url,
             boolean transparent,
             CefRequestContext context,
-            CefBrowserSettings browserSettings
-    ) {
-        this(
-                client,
-                url,
-                transparent,
-                context,
-                browserSettings,
-                browserSettings != null && browserSettings.external_begin_frame_enabled
-                        ? BrowserSurfaceFrameScheduling.RENDER_DRIVEN
-                        : BrowserSurfaceFrameScheduling.AUTOMATIC,
-                false
-        );
-    }
-
-    public GrapheneBrowser(
-            CefClient client,
-            String url,
-            boolean transparent,
-            CefRequestContext context,
             CefBrowserSettings browserSettings,
             BrowserSurfaceFrameScheduling frameScheduling,
             boolean performanceMetricsEnabled
@@ -258,11 +238,6 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
                 state.viewRect().getBounds()
         );
         return true;
-    }
-
-    /** The view the browser currently lays out in, with its physical size and device scale factor. */
-    public GrapheneBrowserViewGeometry viewGeometry() {
-        return viewState.geometry();
     }
 
     @Override
@@ -440,11 +415,6 @@ public class GrapheneBrowser extends CefBrowserWindowless implements CefRenderHa
                 sourceWidth,
                 sourceHeight
         );
-    }
-
-    /** Resizes the browser to lay out at its physical size, with a device scale factor of 1. */
-    public void wasResizedTo(int width, int height) {
-        wasResizedTo(GrapheneBrowserViewGeometry.physical(width, height));
     }
 
     /**

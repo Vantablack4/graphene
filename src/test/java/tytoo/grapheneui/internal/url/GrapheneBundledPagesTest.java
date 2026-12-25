@@ -121,7 +121,7 @@ final class GrapheneBundledPagesTest {
         GrapheneBundledPages pages = GrapheneBundledPages.of(Map.of(
                 "https://site.example.invalid/site/", "assets/a/site/",
                 "https://site.example.invalid/site/editor/", "assets/b/editor/"
-        ));
+        ), Map.of());
 
         assertEquals("assets/b/editor/index.html", path(pages, "https://site.example.invalid/site/editor/index.html"));
         assertEquals("assets/a/site/other.html", path(pages, "https://site.example.invalid/site/other.html"));

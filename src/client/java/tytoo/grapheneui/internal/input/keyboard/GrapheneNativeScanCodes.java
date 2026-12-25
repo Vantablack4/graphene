@@ -2,7 +2,6 @@ package tytoo.grapheneui.internal.input.keyboard;
 
 import org.lwjgl.sdl.SDLScancode;
 
-import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -134,8 +133,8 @@ final class GrapheneNativeScanCodes {
             {SDLScancode.SDL_SCANCODE_RALT, 0x138, 100},
             {SDLScancode.SDL_SCANCODE_RGUI, 0x15C, 126}
     };
-    private static final Map<Integer, Integer> WINDOWS_BY_KEY = createByFirstColumn(1);
-    private static final Map<Integer, Integer> EVDEV_BY_KEY = createByFirstColumn(2);
+    private static final Map<Integer, Integer> WINDOWS_BY_KEY = GrapheneKeyboardMappings.createByFirstColumn(SCAN_CODES, 1);
+    private static final Map<Integer, Integer> EVDEV_BY_KEY = GrapheneKeyboardMappings.createByFirstColumn(SCAN_CODES, 2);
 
     private GrapheneNativeScanCodes() {
     }
@@ -149,14 +148,5 @@ final class GrapheneNativeScanCodes {
     static int x11(int keyCode) {
         Integer evdevCode = EVDEV_BY_KEY.get(keyCode);
         return evdevCode == null ? 0 : evdevCode + X11_KEYCODE_OFFSET;
-    }
-
-    private static Map<Integer, Integer> createByFirstColumn(int valueColumnIndex) {
-        Map<Integer, Integer> mappings = new HashMap<>();
-        for (int[] row : SCAN_CODES) {
-            mappings.put(row[0], row[valueColumnIndex]);
-        }
-
-        return Map.copyOf(mappings);
     }
 }

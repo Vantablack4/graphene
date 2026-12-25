@@ -2,7 +2,6 @@ package tytoo.grapheneui.internal.browser;
 
 import org.cef.browser.CefBrowser;
 import org.cef.browser.CefFrame;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.Objects;
@@ -120,31 +119,15 @@ public final class GraphenePageDefaults {
      * goes back to an older revision.
      */
     public static String literalSurfaceScript(JsonObject state) {
-        if (state == null || !isTrue(state.get("css"))) {
+        if (!state.get("css").getAsBoolean()) {
             return null;
         }
 
-        long rev = number(state.get("rev"));
-        long width = number(state.get("width"));
-        long height = number(state.get("height"));
-        double zoom = state.has("zoom") && state.get("zoom").isJsonPrimitive() ? state.get("zoom").getAsDouble() : 1.0D;
-        if (!Double.isFinite(zoom) || zoom <= 0.0D) {
-            zoom = 1.0D;
-        }
-
+        long rev = state.get("rev").getAsLong();
+        long width = state.get("width").getAsLong();
+        long height = state.get("height").getAsLong();
+        double zoom = state.get("zoom").getAsDouble();
         return LITERAL_SURFACE_SCRIPT.formatted(rev, width, height, Double.toString(zoom));
-    }
-
-    private static boolean isTrue(JsonElement element) {
-        return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isBoolean() && element.getAsBoolean();
-    }
-
-    private static long number(JsonElement element) {
-        if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
-            return 0L;
-        }
-
-        return element.getAsLong();
     }
 
     public static void disableTextSelection(CefBrowser browser, CefFrame frame) {

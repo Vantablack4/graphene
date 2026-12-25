@@ -60,16 +60,7 @@ public final class GrapheneEnvironment {
     }
 
     private static Snapshot read() {
-        Minecraft minecraft;
-        try {
-            minecraft = Minecraft.getInstance();
-        } catch (RuntimeException | LinkageError exception) {
-            minecraft = null;
-        }
-
-        if (minecraft == null) {
-            return new Snapshot(1, 1.0F, DEFAULT_LOCALE);
-        }
+        Minecraft minecraft = Minecraft.getInstance();
 
         int guiScale = 1;
         if (minecraft.getWindow() != null) {

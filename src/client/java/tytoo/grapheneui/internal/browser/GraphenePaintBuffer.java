@@ -15,31 +15,16 @@ final class GraphenePaintBuffer {
     private final Object mainCaptureLock = new Object();
     private final Object popupCaptureLock = new Object();
     private final GrapheneBrowserPerformanceMetrics performanceMetrics;
-    private final boolean rgba;
     private final boolean opaque;
     private volatile boolean visibleContentCaptured;
-
-    GraphenePaintBuffer() {
-        this(null);
-    }
-
-    /**
-     * A buffer that keeps CEF's BGRA pixels as they are; the uploader swizzles them on the render thread.
-     */
-    GraphenePaintBuffer(GrapheneBrowserPerformanceMetrics performanceMetrics) {
-        this.performanceMetrics = performanceMetrics;
-        this.rgba = false;
-        this.opaque = false;
-    }
 
     /**
      * A buffer that converts CEF's BGRA pixels to RGBA while copying them on CEF's paint thread, so the render thread
      * uploads full frames straight from the slot with no conversion pass. An opaque ({@code !transparent}) browser
-     * gets alpha forced to 255, as the uploader does.
+     * gets alpha forced to 255.
      */
     GraphenePaintBuffer(GrapheneBrowserPerformanceMetrics performanceMetrics, boolean transparent) {
         this.performanceMetrics = performanceMetrics;
-        this.rgba = true;
         this.opaque = !transparent;
     }
 
@@ -148,7 +133,7 @@ final class GraphenePaintBuffer {
             ByteBuffer targetBuffer = plan.targetBuffer != null
                     ? plan.targetBuffer
                     : ByteBuffer.allocateDirect(requiredBytes(width, height));
-            copyDamage(sourceBuffer, targetBuffer, width, height, plan.damageToCopy);
+            copyDamageAsRgba(sourceBuffer, targetBuffer, width, height, plan.damageToCopy, opaque);
 
             synchronized (mainFrameData) {
                 FrameSlot slot = mainFrameData.slot(plan.writeIndex);
@@ -208,7 +193,7 @@ final class GraphenePaintBuffer {
             if (targetBuffer == null) {
                 targetBuffer = ByteBuffer.allocateDirect(requiredBytes(width, height));
             }
-            copyDamage(sourceBuffer, targetBuffer, width, height, copiedDamage);
+            copyDamageAsRgba(sourceBuffer, targetBuffer, width, height, copiedDamage, opaque);
 
             synchronized (popupFrameData) {
                 FrameSlot slot = popupFrameData.slot(writeIndex);
@@ -250,8 +235,7 @@ final class GraphenePaintBuffer {
                 damage.copyRectangles(),
                 damage.isFull(),
                 damage.isHistoryFallback(),
-                latestSlot.frameVersion,
-                rgba
+                latestSlot.frameVersion
         );
     }
 
@@ -275,8 +259,7 @@ final class GraphenePaintBuffer {
                 !alreadyUploaded,
                 false,
                 latestSlot.frameVersion,
-                new Rectangle(popupFrameData.popupRect),
-                rgba
+                new Rectangle(popupFrameData.popupRect)
         );
     }
 
@@ -286,47 +269,6 @@ final class GraphenePaintBuffer {
         }
 
         return Math.multiplyExact(Math.multiplyExact(width, height), BYTES_PER_PIXEL);
-    }
-
-    private void copyDamage(
-            ByteBuffer sourceBuffer,
-            ByteBuffer targetBuffer,
-            int width,
-            int height,
-            GrapheneDirtyRegion damage
-    ) {
-        if (rgba) {
-            copyDamageAsRgba(sourceBuffer, targetBuffer, width, height, damage, opaque);
-            return;
-        }
-
-        if (damage.isFull()) {
-            int size = requiredBytes(width, height);
-            ByteBuffer source = sourceBuffer.duplicate();
-            source.position(0);
-            source.limit(size);
-            ByteBuffer target = targetBuffer.duplicate();
-            target.position(0);
-            target.limit(size);
-            target.put(source);
-            return;
-        }
-
-        Rectangle[] rectangles = damage.copyRectangles();
-        ByteBuffer source = sourceBuffer.duplicate();
-        ByteBuffer target = targetBuffer.duplicate();
-        for (Rectangle rectangle : rectangles) {
-            int rowBytes = rectangle.width * BYTES_PER_PIXEL;
-            for (int row = 0; row < rectangle.height; row++) {
-                int start = ((rectangle.y + row) * width + rectangle.x) * BYTES_PER_PIXEL;
-                source.limit(sourceBuffer.capacity());
-                source.position(start);
-                source.limit(start + rowBytes);
-                target.limit(targetBuffer.capacity());
-                target.position(start);
-                target.put(source);
-            }
-        }
     }
 
     private static void copyDamageAsRgba(
@@ -372,11 +314,6 @@ final class GraphenePaintBuffer {
         boolean historyFallback();
 
         long frameVersion();
-
-        /**
-         * Whether {@link #buffer()} already holds RGBA pixels (converted during the paint copy) rather than CEF's BGRA.
-         */
-        boolean rgba();
     }
 
     static final class Snapshot {
@@ -405,7 +342,6 @@ final class GraphenePaintBuffer {
         private final boolean fullReRender;
         private final boolean historyFallback;
         private final long frameVersion;
-        private final boolean rgba;
 
         private FrameView(
                 ByteBuffer buffer,
@@ -414,10 +350,8 @@ final class GraphenePaintBuffer {
                 Rectangle[] dirtyRects,
                 boolean fullReRender,
                 boolean historyFallback,
-                long frameVersion,
-                boolean rgba
+                long frameVersion
         ) {
-            this.rgba = rgba;
             this.buffer = buffer;
             this.width = width;
             this.height = height;
@@ -461,11 +395,6 @@ final class GraphenePaintBuffer {
         public long frameVersion() {
             return frameVersion;
         }
-
-        @Override
-        public boolean rgba() {
-            return rgba;
-        }
     }
 
     static final class PopupFrameView implements UploadView {
@@ -477,7 +406,6 @@ final class GraphenePaintBuffer {
         private final boolean historyFallback;
         private final long frameVersion;
         private final Rectangle popupRect;
-        private final boolean rgba;
 
         private PopupFrameView(
                 ByteBuffer buffer,
@@ -487,10 +415,8 @@ final class GraphenePaintBuffer {
                 boolean fullReRender,
                 boolean historyFallback,
                 long frameVersion,
-                Rectangle popupRect,
-                boolean rgba
+                Rectangle popupRect
         ) {
-            this.rgba = rgba;
             this.buffer = buffer;
             this.width = width;
             this.height = height;
@@ -534,11 +460,6 @@ final class GraphenePaintBuffer {
         @Override
         public long frameVersion() {
             return frameVersion;
-        }
-
-        @Override
-        public boolean rgba() {
-            return rgba;
         }
 
         public Rectangle popupRect() {

@@ -39,10 +39,6 @@ public final class GrapheneClasspathSchemeHandlerFactory implements CefSchemeHan
         return OPAQUE_ORIGIN;
     }
 
-    static CefResourceHandler bundledResource(String resourcePath) {
-        return new ClasspathResourceHandler(resourcePath, null);
-    }
-
     static CefResourceHandler bundledResource(String resourcePath, String bootstrapScriptTag) {
         return new ClasspathResourceHandler(resourcePath, bootstrapScriptTag);
     }

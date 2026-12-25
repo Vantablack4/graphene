@@ -29,7 +29,6 @@ final class GrapheneVanillaBlockSlotRenderer implements GrapheneNativeSlotRender
         return BuiltInRegistries.BLOCK.getOptional(identifier)
                 .map(Block::asItem)
                 .map(ItemStack::new)
-                .filter(stack -> !stack.isEmpty())
                 .orElse(ItemStack.EMPTY);
     }
 }

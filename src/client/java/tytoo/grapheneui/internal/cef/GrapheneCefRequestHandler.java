@@ -25,11 +25,7 @@ final class GrapheneCefRequestHandler extends CefRequestHandlerAdapter {
     private final GrapheneBridgeRuntime bridgeRuntime;
 
     GrapheneCefRequestHandler() {
-        this(GrapheneBundledPages.empty());
-    }
-
-    GrapheneCefRequestHandler(GrapheneBundledPages bundledPages) {
-        this(bundledPages, null);
+        this(GrapheneBundledPages.empty(), null);
     }
 
     GrapheneCefRequestHandler(GrapheneBundledPages bundledPages, GrapheneBridgeRuntime bridgeRuntime) {
@@ -114,10 +110,6 @@ final class GrapheneCefRequestHandler extends CefRequestHandlerAdapter {
                 resolution.upstreamUrl()
         );
         return new BundledPageRequestHandler(resolution, bootstrapScriptTag);
-    }
-
-    static CefResourceHandler bundledResponse(GrapheneBundledPages.Resolution resolution) {
-        return bundledResponse(resolution, null);
     }
 
     static CefResourceHandler bundledResponse(GrapheneBundledPages.Resolution resolution, String bootstrapScriptTag) {

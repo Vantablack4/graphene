@@ -5,10 +5,6 @@ record GrapheneSkinSlotLayout(float scale, int top, int bottom) {
     private static final float PLAYER_MODEL_FIT_WIDTH = 1.8F;
     private static final float PLAYER_MODEL_FIT_HEIGHT = 2.4F;
 
-    static GrapheneSkinSlotLayout contain(GrapheneNativeSlotScreenRect bounds, float alignY) {
-        return contain(bounds, alignY, containScale(bounds));
-    }
-
     static GrapheneSkinSlotLayout contain(GrapheneNativeSlotScreenRect bounds, float alignY, float scale) {
         float clampedScale = Math.max(1.0F, scale);
         float clampedAlignY = Math.clamp(alignY, 0.0F, 1.0F);

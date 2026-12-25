@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 final class BrowserSurfaceSizingStatePixelExactTest {
     /** A 1280 x 720 window at GUI Scale 3: the GUI is 427 x 240, the browser 1280 x 720. */
     private static BrowserSurfaceSizingState oddGui() {
-        return new BrowserSurfaceSizingState(427, 240, true, 1, 1, null, 1280.0 / 427.0, 3.0);
+        return new BrowserSurfaceSizingState(427, 240, true, 1, 1, null, 1280.0 / 427.0, 3.0, false, 0.0);
     }
 
     @Test
@@ -51,7 +51,7 @@ final class BrowserSurfaceSizingStatePixelExactTest {
     @Test
     void aDeliberatelyScaledSurfaceKeepsStretching() {
         // A 320 x 180 browser shown in a 427 x 240 GUI slot at GUI Scale 3: far more than a GUI pixel apart.
-        BrowserSurfaceSizingState sizing = new BrowserSurfaceSizingState(427, 240, false, 320, 180, null, 3.0, 3.0);
+        BrowserSurfaceSizingState sizing = new BrowserSurfaceSizingState(427, 240, false, 320, 180, null, 3.0, 3.0, false, 0.0);
         sizing.setGuiPixelScale(3.0);
 
         assertEquals(427.0, sizing.drawnWidth(427), 1.0E-9);

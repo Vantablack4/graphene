@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 final class GraphenePaintBufferTest {
     @Test
     void visibleContentStartsWithTheFirstFrameThatIsNotFullyTransparent() {
-        GraphenePaintBuffer paintBuffer = new GraphenePaintBuffer();
+        GraphenePaintBuffer paintBuffer = new GraphenePaintBuffer(null, true);
         paintBuffer.capture(false, null, frame(4, 4, (byte) 0), 4, 4);
         assertFalse(paintBuffer.hasVisibleContent());
 
@@ -28,14 +28,14 @@ final class GraphenePaintBufferTest {
 
     @Test
     void aPopupIsNotVisibleContent() {
-        GraphenePaintBuffer paintBuffer = new GraphenePaintBuffer();
+        GraphenePaintBuffer paintBuffer = new GraphenePaintBuffer(null, true);
         paintBuffer.capture(true, null, frame(4, 4, (byte) 255), 4, 4);
         assertFalse(paintBuffer.hasVisibleContent());
     }
 
     @Test
     void snapshotCombinesDamageAcrossPaintsSkippedByTheTexture() {
-        GraphenePaintBuffer paintBuffer = new GraphenePaintBuffer();
+        GraphenePaintBuffer paintBuffer = new GraphenePaintBuffer(null, true);
         paintBuffer.capture(false, null, frame(8, 8, (byte) 1), 8, 8);
         long uploadedVersion = paintBuffer.snapshot().mainFrame().frameVersion();
 
@@ -65,7 +65,7 @@ final class GraphenePaintBufferTest {
         int width = 4;
         int height = 4;
         GrapheneBrowserPerformanceMetrics metrics = new GrapheneBrowserPerformanceMetrics();
-        GraphenePaintBuffer paintBuffer = new GraphenePaintBuffer(metrics);
+        GraphenePaintBuffer paintBuffer = new GraphenePaintBuffer(metrics, true);
         paintBuffer.capture(false, null, frame(width, height, (byte) 10), width, height);
 
         for (int changedPixels = 1; changedPixels <= 4; changedPixels++) {
@@ -93,6 +93,16 @@ final class GraphenePaintBufferTest {
         assertEquals(4L, snapshot.fullFrameCopies());
         assertEquals(1L, snapshot.partialFrameCopies());
         assertEquals((4L * width * height + 4L) * 4L, snapshot.capturedBytes());
+    }
+
+    @Test
+    void transparentPixelSwizzlePreservesAlphaAndReordersBgraToRgba() {
+        assertEquals(0x56341278, GraphenePaintBuffer.bgraToRgba(0x12345678, false));
+    }
+
+    @Test
+    void opaquePixelSwizzleForcesFullAlpha() {
+        assertEquals(0x563412FF, GraphenePaintBuffer.bgraToRgba(0x12345678, true));
     }
 
     private static ByteBuffer frame(int width, int height, byte value) {
