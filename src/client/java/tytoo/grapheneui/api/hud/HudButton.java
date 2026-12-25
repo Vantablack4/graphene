@@ -1,5 +1,7 @@
 package tytoo.grapheneui.api.hud;
 
+import tytoo.grapheneui.api.theme.VantablackTheme;
+
 /**
  * The button of the Vantablack library in the HUD's pixels: a dark outline, a lit and a shaded side, and a ledge the face
  * sinks onto while pressed.
@@ -8,12 +10,12 @@ public final class HudButton {
     private static final int LINE = HudCanvas.UNIT;
     /** The ledge under the face, which a press takes up. */
     private static final int LEDGE = 4;
-    private static final int LEDGE_COLOR = 0xFF261A21;
-    private static final int FACE = 0xFF392A32;
-    private static final int FACE_OVER = 0xFF45343D;
-    private static final int FACE_DOWN = 0xFF2A1D24;
-    private static final int SIDE = 0xFF4D3B45;
-    private static final int SIDE_OVER = 0xFF6E5C66;
+    private static final int LEDGE_COLOR = VantablackTheme.LEDGE;
+    private static final int FACE = VantablackTheme.STRIP;
+    private static final int FACE_OVER = VantablackTheme.BEVEL;
+    private static final int FACE_DOWN = VantablackTheme.WINDOW;
+    private static final int SIDE = VantablackTheme.SIDE;
+    private static final int SIDE_OVER = VantablackTheme.THUMB;
     private static final int SHINE = 0x33FFFFFF;
     private static final int SHINE_OVER = 0x4DFFFFFF;
 
